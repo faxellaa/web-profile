@@ -5,7 +5,6 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
-  'image/webp': 'webp',
 };
 
 /**
@@ -15,7 +14,7 @@ export async function uploadSchoolImage(file: File, folder: string = 'general') 
   try {
     const fileExt = IMAGE_EXTENSIONS[file.type];
     if (!fileExt) {
-      throw new Error('Foto harus berformat JPG, PNG, atau WebP.');
+      throw new Error('Foto harus berformat JPG atau PNG.');
     }
     if (file.size === 0 || file.size > MAX_FILE_SIZE) {
       throw new Error('Ukuran foto harus lebih dari 0 dan maksimal 10 MB.');

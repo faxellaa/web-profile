@@ -106,6 +106,7 @@ export default function SpmbRegistrationForm() {
         birthPlace: formData.get('birthPlace'),
         birthDate: formData.get('birthDate'),
         nik: formData.get('nik'),
+        address: formData.get('address'),
         guardianConsent: formData.get('guardianConsent') === 'on',
         website: formData.get('website'),
         snspsDocument: { type: snspsDocument.type, size: snspsDocument.size },
@@ -293,6 +294,21 @@ export default function SpmbRegistrationForm() {
             />
             <span id="nik-help" className="text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
               {t('Masukkan 16 angka sesuai NIK pada Kartu Keluarga.', 'Enter the 16-digit ID shown on the Family Card.')}
+            </span>
+          </label>
+          <label className="grid gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200 md:col-span-2">
+            {t('Alamat lengkap', 'Full address')}
+            <textarea
+              name="address"
+              required
+              maxLength={500}
+              rows={3}
+              autoComplete="street-address"
+              aria-describedby="address-help"
+              className={`${fieldClassName} min-h-24 resize-y`}
+            />
+            <span id="address-help" className="text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
+              {t('Tulis nama jalan/dusun, RT/RW, desa/kelurahan, kecamatan, dan kabupaten.', 'Include street/hamlet, RT/RW, village, district, and regency.')}
             </span>
           </label>
         </div>

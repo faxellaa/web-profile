@@ -439,7 +439,7 @@ export default function HomePage() {
         <div className="absolute inset-0 flex items-end justify-center px-4 pb-24 text-center text-white sm:pb-28">
           <div className="rise-in max-w-3xl [text-shadow:0_1px_12px_rgba(0,0,0,0.55)]">
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-white">{t('Selamat Datang di Website Resmi','Welcome to the Official Website')}</p>
-            <h1 className="mt-3 text-3xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="mt-3 text-3xl font-black uppercase leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
               SMP Muhammadiyah Kembaran
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-white sm:text-base sm:leading-7">

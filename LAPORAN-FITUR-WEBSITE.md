@@ -74,7 +74,7 @@ Konten beranda mengambil data dari Supabase. Beberapa data memiliki nilai defaul
 
 ### Formulir SPMB online — `/layanan-publik/spmb-online`
 
-Form pendaftaran mengumpulkan data calon murid dan orang tua/wali, termasuk nama, nomor WhatsApp berawalan 62 dengan panjang 12–13 digit, asal sekolah, tempat/tanggal lahir, NIK, persetujuan orang tua/wali, dan dokumen yang diminta form.
+Form pendaftaran mengumpulkan data calon murid dan orang tua/wali, termasuk nama, nomor WhatsApp berawalan 62 dengan panjang 12–13 digit, asal sekolah, tempat/tanggal lahir, NIK, alamat lengkap, persetujuan orang tua/wali, dan dokumen yang diminta form.
 
 - Isian dan dokumen divalidasi di browser dan API.
 - Form meminta dua dokumen; jenis yang diterima mencakup PDF, DOC, DOCX, JPG, PNG, dan WebP. Batas ukuran masing-masing dokumen adalah 10 MB.
@@ -87,7 +87,7 @@ Form pendaftaran mengumpulkan data calon murid dan orang tua/wali, termasuk nama
 Formulir ini digunakan untuk mengirim surat ke administrasi sekolah. Isian mencakup nama pengirim, instansi, nomor WhatsApp aktif berawalan 62 dengan panjang 12–13 digit, nomor dan tanggal surat, tujuan, perihal, ringkasan/isi surat, serta lampiran.
 
 - Isian dan lampiran wajib diisi.
-- Lampiran menerima foto, PDF, DOC, dan DOCX, dengan batas 5 MB.
+- Lampiran menerima foto, PDF, DOC, dan DOCX, dengan batas 4 MB.
 - Form mengirim data dan lampiran ke endpoint server. Setelah berhasil, form direset, modal tertutup otomatis, lalu notifikasi sukses tampil di tengah layar dengan ruang sisi pada layar ponsel dan teks rata tengah. Notifikasi mengonfirmasi bahwa surat/lampiran diterima serta akan diperiksa dan diteruskan oleh administrasi sekolah.
 - Tombol Kirim Surat berada di sisi kanan dan berwarna biru; tombol pemilih file menggunakan aksen biru yang konsisten dengan formulir SPMB.
 

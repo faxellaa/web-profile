@@ -5,7 +5,9 @@ import { AlertCircle, X } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { isValidIndonesianMobileNumber } from '@/lib/phone';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// Vercel menolak body request di atas 4,5 MB sebelum sampai ke API route,
+// jadi batas lampiran dibuat 4 MB agar masih ada ruang untuk data formulir.
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = [
   'application/pdf',
   'application/msword',
@@ -48,7 +50,7 @@ export default function IncomingMailForm({ onSuccess }: { onSuccess: (message: s
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      setStatus({ type: 'error', message: t('Ukuran lampiran maksimal 5 MB.', 'Attachments must be 5 MB or smaller.') });
+      setStatus({ type: 'error', message: t('Ukuran lampiran maksimal 4 MB.', 'Attachments must be 4 MB or smaller.') });
       return;
     }
     if (!ALLOWED_FILE_TYPES.includes(file.type)) {
@@ -62,7 +64,16 @@ export default function IncomingMailForm({ onSuccess }: { onSuccess: (message: s
         method: 'POST',
         body: formData,
       });
-      const result = (await response.json()) as { error?: string };
+      let result: { error?: string } = {};
+      try {
+        result = (await response.json()) as { error?: string };
+      } catch {
+        // Respons bukan JSON (mis. halaman error 413 dari Vercel).
+        if (response.status === 413) {
+          throw new Error(t('Ukuran lampiran terlalu besar. Maksimal 4 MB.', 'The attachment is too large. Maximum 4 MB.'));
+        }
+        if (response.ok) throw new Error(t('Server mengirim respons yang tidak valid.', 'The server sent an invalid response.'));
+      }
 
       if (!response.ok) {
         throw new Error(result.error || t('Surat belum berhasil dikirim. Silakan coba lagi.', 'The letter could not be submitted. Please try again.'));
@@ -159,7 +170,7 @@ export default function IncomingMailForm({ onSuccess }: { onSuccess: (message: s
               <textarea className={`${inputClassName} min-h-32 resize-y`} name="summary" maxLength={5000} required />
             </label>
             <label className="space-y-2 text-sm font-semibold text-slate-800 dark:text-slate-200 md:col-span-2">
-              <span>{t('Lampiran (foto, PDF, Word; maksimal 5 MB)', 'Attachment (photo, PDF, Word; 5 MB maximum)')}</span>
+              <span>{t('Lampiran (foto, PDF, Word; maksimal 4 MB)', 'Attachment (photo, PDF, Word; 4 MB maximum)')}</span>
               <input
                 className={`${inputClassName} cursor-pointer file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue-700 dark:file:bg-white/10 dark:file:text-sky-300`}
                 name="attachment"

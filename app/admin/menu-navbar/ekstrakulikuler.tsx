@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ImageOff } from 'lucide-react';
+import { ImageOff, Shapes } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
+import { englishFor } from '@/lib/translate';
 import { deleteSchoolImage, getSchoolImagePathFromUrl, uploadSchoolImage } from '@/lib/storage';
 import AdminFormModal from '../components/AdminFormModal';
 import AdminImageField from '../components/AdminImageField';
+import { AdminDeleteButton, AdminEditButton, AdminField, AdminFormActions, AdminFormAlert, AdminFormTable, adminInputClass, adminTextareaClass } from '../components/AdminFormFields';
 import AdminNavbar from '../components/navbar';
+import AdminStatBox from '../components/AdminStatBox';
+import useConfirmDialog from '../components/useConfirmDialog';
 
 type Activity = {
   id: string;
@@ -26,6 +30,7 @@ type Activity = {
 export default function AdminEkstrakulikulerPage() {
   const router = useRouter();
   const { t } = useLang();
+  const { confirmAction, confirmDialog } = useConfirmDialog();
   const [items, setItems] = useState<Activity[]>([]);
   const [form, setForm] = useState({ name: '', name_en: '', badge: '', tag: '', tag_en: '', description: '', description_en: '' });
   const [file, setFile] = useState<File | null>(null);
@@ -73,6 +78,7 @@ export default function AdminEkstrakulikulerPage() {
     setSaving(true);
     setMessage('');
     let uploadedPath: string | null = null;
+    let translationFailed = false;
 
     try {
       let imageUrl = removeImage ? null : editing?.image_url ?? null;
@@ -84,14 +90,24 @@ export default function AdminEkstrakulikulerPage() {
         imagePath = uploaded.filePath;
       }
 
+      const { english, ok: translated } = await englishFor(
+        { name: form.name, tag: form.tag.toUpperCase(), description: form.description },
+        editing
+          ? {
+            id: { name: editing.name, tag: editing.tag?.toUpperCase(), description: editing.description },
+            en: { name: editing.name_en, tag: editing.tag_en, description: editing.description_en },
+          }
+          : undefined,
+      );
+      translationFailed = !translated;
       const payload = {
         name: form.name.trim(),
-        name_en: form.name_en.trim(),
+        name_en: english.name,
         badge: form.badge.trim().toUpperCase(),
         tag: form.tag.trim().toUpperCase(),
-        tag_en: form.tag_en.trim().toUpperCase(),
+        tag_en: english.tag.toUpperCase(),
         description: form.description.trim(),
-        description_en: form.description_en.trim(),
+        description_en: english.description,
         image_url: imageUrl,
         image_path: imagePath,
       };
@@ -119,6 +135,7 @@ export default function AdminEkstrakulikulerPage() {
         ? savedMessage
         : `${savedMessage} ${t('File gambar lama belum berhasil dihapus dari penyimpanan.', 'The old image file could not be deleted from storage.')}`);
       setFormOpen(false);
+      if (translationFailed) setMessage((current) => `${current} ${t('Catatan: terjemahan Bahasa Inggris otomatis gagal, versi Inggris sementara memakai teks Bahasa Indonesia.', 'Note: automatic English translation failed, so the English version temporarily uses the Indonesian text.')}`);
     } catch (error) {
       console.error(editing ? 'Failed to update extracurricular:' : 'Failed to add extracurricular:', error);
       if (uploadedPath) await deleteSchoolImage(uploadedPath);
@@ -133,7 +150,7 @@ export default function AdminEkstrakulikulerPage() {
   };
 
   const remove = async (item: Activity) => {
-    if (!window.confirm(t(`Hapus ${item.name}?`, `Delete ${item.name}?`))) return;
+    if (!await confirmAction(t(`Hapus ${item.name}?`, `Delete ${item.name}?`))) return;
     const { error } = await supabase.from('extracurriculars').delete().eq('id', item.id);
     if (error) {
       console.error('Failed to delete extracurricular:', error);
@@ -189,9 +206,12 @@ export default function AdminEkstrakulikulerPage() {
             <h1 className="mt-2 text-2xl font-black text-blue-950 dark:text-white sm:text-3xl">{t('Ekstrakulikuler', 'Extracurriculars')}</h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t('Kelola kegiatan dan pilihan pengembangan minat siswa.', "Manage activities and options for developing students' interests.")}</p>
           </div>
-          <button type="button" onClick={openAddForm} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
-            {t('Tambah Kegiatan', 'Add Activity')}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <AdminStatBox icon={Shapes} value={items.length} label={t('Total kegiatan', 'Total activities')} />
+            <button type="button" onClick={openAddForm} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
+              {t('Tambah Kegiatan', 'Add Activity')}
+            </button>
+          </div>
         </header>
 
         {message && <p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-950/40 dark:text-sky-300">{message}</p>}
@@ -214,9 +234,9 @@ export default function AdminEkstrakulikulerPage() {
                   <h3 className="mt-1 font-bold">{item.name}</h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{item.description}</p>
                 </div>
-                <div className="flex self-start gap-1">
-                  <button type="button" onClick={() => openEditForm(item)} className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300 dark:hover:bg-sky-400/20">{t('Edit', 'Edit')}</button>
-                  <button type="button" onClick={() => void remove(item)} className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition-colors hover:bg-red-100 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-300 dark:hover:bg-red-400/20">{t('Hapus', 'Delete')}</button>
+                <div className="flex shrink-0 gap-2 self-start sm:flex-col sm:self-center">
+                  <AdminEditButton onClick={() => openEditForm(item)} />
+                  <AdminDeleteButton onClick={() => void remove(item)} />
                 </div>
               </article>
             ))}
@@ -225,17 +245,9 @@ export default function AdminEkstrakulikulerPage() {
         </section>
 
         <AdminFormModal open={formOpen} title={editing ? t('Edit Ekstrakulikuler', 'Edit Extracurricular') : t('Tambah Ekstrakulikuler', 'Add Extracurricular')} onClose={() => setFormOpen(false)}>
-          <form onSubmit={save} className="space-y-4">
-            {message && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{message}</p>}
-            <input required placeholder={t('Nama kegiatan (Bahasa Indonesia)', 'Activity name (Indonesian)')} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-slate-900" />
-            <input required placeholder={t('Nama kegiatan (Bahasa Inggris)', 'Activity name (English)')} value={form.name_en} onChange={(event) => setForm({ ...form, name_en: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-slate-900" />
-            <div className="grid grid-cols-2 gap-3">
-              <input required maxLength={3} placeholder={t('Badge', 'Badge')} value={form.badge} onChange={(event) => setForm({ ...form, badge: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm uppercase dark:border-white/10 dark:bg-slate-900" />
-              <input required placeholder={t('Kategori (Bahasa Indonesia)', 'Category (Indonesian)')} value={form.tag} onChange={(event) => setForm({ ...form, tag: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm uppercase dark:border-white/10 dark:bg-slate-900" />
-            </div>
-            <input required placeholder={t('Kategori (Bahasa Inggris)', 'Category (English)')} value={form.tag_en} onChange={(event) => setForm({ ...form, tag_en: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm uppercase dark:border-white/10 dark:bg-slate-900" />
-            <textarea required rows={5} placeholder={t('Deskripsi kegiatan (Bahasa Indonesia)', 'Activity description (Indonesian)')} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-900" />
-            <textarea required rows={5} placeholder={t('Deskripsi kegiatan (Bahasa Inggris)', 'Activity description (English)')} value={form.description_en} onChange={(event) => setForm({ ...form, description_en: event.target.value })} className="w-full rounded-xl border bg-slate-50 p-3 text-sm leading-relaxed dark:border-white/10 dark:bg-slate-900" />
+          <form onSubmit={save} className="grid gap-4">
+            <AdminFormAlert message={message} />
+            <AdminFormTable>
             <AdminImageField
               label={t('Foto kegiatan', 'Activity image')}
               imageUrl={editing?.image_url}
@@ -244,17 +256,35 @@ export default function AdminEkstrakulikulerPage() {
               onFileChange={(selectedFile) => { setFile(selectedFile); if (selectedFile) setRemoveImage(false); }}
               onRemoveImage={() => { setRemoveImage(true); setFile(null); }}
               onRestoreImage={() => setRemoveImage(false)}
-              unavailableLabel={t('Gambar belum tersedia', 'Image not available')}
-              chooseImageLabel={t('Pilih gambar untuk mengganti atau menambahkan', 'Choose an image to replace or add')}
-              removeImageLabel={t('Hapus gambar', 'Remove image')}
-              restoreImageLabel={t('Batalkan hapus gambar', 'Undo image removal')}
+              unavailableLabel={t('Belum ada foto', 'No photo yet')}
+              chooseImageLabel={t('Pilih foto', 'Choose photo')}
+              removeImageLabel={t('Hapus foto', 'Remove photo')}
+              restoreImageLabel={t('Batalkan hapus', 'Undo removal')}
             />
-            <button disabled={saving} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-              {saving ? t('Menyimpan...', 'Saving...') : editing ? t('Simpan Perubahan', 'Save Changes') : t('Tambah Kegiatan', 'Add Activity')}
-            </button>
+            <AdminField label={t('Nama kegiatan', 'Activity name')}>
+              <input required maxLength={120} placeholder={t('Contoh: Hizbul Wathan', 'Example: Hizbul Wathan')} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className={adminInputClass} />
+            </AdminField>
+            <>
+              <AdminField label={t('Badge', 'Badge')} hint={t('Maks. 3 huruf', 'Max. 3 letters')}>
+                <input required maxLength={3} placeholder="HW" value={form.badge} onChange={(event) => setForm({ ...form, badge: event.target.value })} className={`${adminInputClass} uppercase`} />
+              </AdminField>
+              <AdminField label={t('Kategori', 'Category')}>
+                <input required maxLength={60} placeholder={t('Contoh: KEPANDUAN', 'Example: SCOUTING')} value={form.tag} onChange={(event) => setForm({ ...form, tag: event.target.value })} className={`${adminInputClass} uppercase`} />
+              </AdminField>
+            </>
+            <AdminField label={t('Deskripsi', 'Description')}>
+              <textarea required rows={3} placeholder={t('Jelaskan singkat kegiatan ini.', 'Briefly describe this activity.')} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className={adminTextareaClass} />
+            </AdminField>
+            </AdminFormTable>
+            <AdminFormActions
+              saving={saving}
+              submitLabel={editing ? t('Simpan perubahan', 'Save changes') : t('Tambah kegiatan', 'Add activity')}
+              onCancel={() => setFormOpen(false)}
+            />
           </form>
         </AdminFormModal>
       </div>
+      {confirmDialog}
     </div>
   );
 }

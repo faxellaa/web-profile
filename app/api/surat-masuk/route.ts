@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { isValidIndonesianMobileNumber } from '@/lib/phone';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// Batas body request fungsi Vercel 4,5 MB, jadi lampiran dibatasi 4 MB.
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
 const MAX_REQUEST_SIZE = MAX_FILE_SIZE + 100_000;
 const STORAGE_TIMEOUT_MS = 30_000;
 const ALLOWED_FILE_TYPES = new Map([
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
 
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (!Number.isFinite(contentLength) || contentLength > MAX_REQUEST_SIZE) {
-    return Response.json({ error: 'Ukuran permintaan terlalu besar. Batas lampiran 5 MB.' }, { status: 413 });
+    return Response.json({ error: 'Ukuran permintaan terlalu besar. Batas lampiran 4 MB.' }, { status: 413 });
   }
 
   let formData: FormData;
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
     attachment = attachmentField;
 
     if (attachment.size > MAX_FILE_SIZE) {
-      throw new Error('Ukuran lampiran maksimal 5 MB.');
+      throw new Error('Ukuran lampiran maksimal 4 MB.');
     }
     if (!ALLOWED_FILE_TYPES.has(attachment.type)) {
       throw new Error('Lampiran harus berupa foto, PDF, atau Word (.doc/.docx).');

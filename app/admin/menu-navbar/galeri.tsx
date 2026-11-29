@@ -2,13 +2,18 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Clapperboard, Images, Play } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
+import { englishFor } from '@/lib/translate';
 import { deleteSchoolImage, uploadSchoolImage } from '@/lib/storage';
 import { getYouTubeVideoId } from '@/lib/youtube';
 import AdminFormModal from '../components/AdminFormModal';
 import AdminImageField from '../components/AdminImageField';
+import { AdminDeleteButton, AdminEditButton, AdminField, AdminFormActions, AdminFormAlert, AdminFormTable, adminInputClass } from '../components/AdminFormFields';
 import AdminNavbar from '../components/navbar';
+import AdminStatBox from '../components/AdminStatBox';
+import useConfirmDialog from '../components/useConfirmDialog';
 
 type GalleryItem = {
   id: string;
@@ -25,10 +30,10 @@ type MediaType = GalleryItem['media_type'];
 export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }) {
   const router = useRouter();
   const { t } = useLang();
+  const { confirmAction, confirmDialog } = useConfirmDialog();
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [editing, setEditing] = useState<GalleryItem | null>(null);
   const [title, setTitle] = useState('');
-  const [titleEn, setTitleEn] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,15 +85,16 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
     let uploadedPath: string | null = null;
     let mediaUrl = editing?.media_type === 'photo' ? editing.media_url : videoUrl.trim();
     let storagePath = editing?.media_type === 'photo' ? editing.storage_path : null;
+    let translationFailed = false;
 
     try {
-      if (!title.trim() || !titleEn.trim()) {
-        throw new Error(t('Judul/keterangan dalam Bahasa Indonesia dan Bahasa Inggris wajib diisi.', 'Titles or captions in both Indonesian and English are required.'));
+      if (!title.trim()) {
+        throw new Error(t('Judul/keterangan wajib diisi.', 'A title or caption is required.'));
       }
       if (mediaType === 'photo') {
         if (!file && !editing) throw new Error(t('Pilih foto terlebih dahulu.', 'Choose a photo first.'));
-        if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-          throw new Error(t('Foto harus berupa JPG, PNG, atau WebP.', 'Photos must be JPG, PNG, or WebP.'));
+        if (file && !['image/jpeg', 'image/png'].includes(file.type)) {
+          throw new Error(t('Foto harus berupa JPG atau PNG.', 'Photos must be JPG or PNG.'));
         }
         if (file && file.size > 10 * 1024 * 1024) {
           throw new Error(t('Ukuran foto maksimal 10 MB.', 'Photos must be 10 MB or smaller.'));
@@ -103,10 +109,15 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
         throw new Error(t('Masukkan tautan video YouTube yang valid.', 'Enter a valid YouTube video link.'));
       }
 
+      const { english, ok: translated } = await englishFor(
+        { title },
+        editing ? { id: { title: editing.title }, en: { title: editing.title_en } } : undefined,
+      );
+      translationFailed = !translated;
       const payload = {
         media_type: mediaType,
         title: title.trim(),
-        title_en: titleEn.trim(),
+        title_en: english.title,
         media_url: mediaUrl,
         storage_path: storagePath,
       };
@@ -117,7 +128,6 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
 
       const cleanupSucceeded = !editing?.storage_path || !file || await deleteSchoolImage(editing.storage_path);
       setTitle('');
-      setTitleEn('');
       setVideoUrl('');
       setFile(null);
       setEditing(null);
@@ -134,6 +144,7 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
         ? savedMessage
         : `${savedMessage} ${t('Foto lama belum berhasil dihapus dari penyimpanan.', 'The old photo could not be deleted from storage.')}`);
       setFormOpen(false);
+      if (translationFailed) setMessage((current) => `${current} ${t('Catatan: terjemahan Bahasa Inggris otomatis gagal, versi Inggris sementara memakai teks Bahasa Indonesia.', 'Note: automatic English translation failed, so the English version temporarily uses the Indonesian text.')}`);
     } catch (error) {
       console.error('Failed to save school gallery item:', error);
       if (uploadedPath) await deleteSchoolImage(uploadedPath);
@@ -143,11 +154,11 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
     }
   };
 
-  const remove = async (item: GalleryItem) => {
+  const remove = async (item: GalleryItem): Promise<boolean> => {
     const confirmation = item.media_type === 'photo'
       ? t(`Hapus foto “${item.title}” dari galeri?`, `Remove photo “${item.title}” from the gallery?`)
       : t(`Hapus video YouTube “${item.title}” dari galeri?`, `Remove YouTube video “${item.title}” from the gallery?`);
-    if (!window.confirm(confirmation)) return;
+    if (!await confirmAction(confirmation)) return false;
     setBusyId(item.id);
     setMessage('');
 
@@ -156,7 +167,7 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
       console.error('Failed to remove school gallery item:', error);
       setMessage(t('Konten galeri belum berhasil dihapus.', 'The gallery item could not be deleted.'));
       setBusyId('');
-      return;
+      return false;
     }
 
     setItems((current) => current.filter((currentItem) => currentItem.id !== item.id));
@@ -165,13 +176,13 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
       setMessage(t('Konten sudah dihapus, tetapi file foto belum berhasil dibersihkan dari penyimpanan.', 'The gallery item was removed, but its image file could not be deleted from storage.'));
     }
     setBusyId('');
+    return true;
   };
 
   const openAddForm = () => {
     setMessage('');
     setEditing(null);
     setTitle('');
-    setTitleEn('');
     setVideoUrl('');
     setFile(null);
     setFormOpen(true);
@@ -181,7 +192,6 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
     setMessage('');
     setEditing(item);
     setTitle(item.title);
-    setTitleEn(item.title_en || '');
     setVideoUrl(item.media_type === 'video' ? item.media_url : '');
     setFile(null);
     setFormOpen(true);
@@ -199,9 +209,12 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
               ? t('Kelola foto kegiatan sekolah yang tampil di galeri foto.', 'Manage school photos shown in the photo gallery.')
               : t('Kelola tautan video YouTube. Thumbnail diambil otomatis dari YouTube.', 'Manage YouTube video links. Thumbnails are loaded automatically from YouTube.')}</p>
           </div>
-          <button type="button" onClick={openAddForm} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
-            {mediaType === 'photo' ? t('Tambah Foto', 'Add Photo') : t('Tambah Video', 'Add Video')}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <AdminStatBox icon={mediaType === 'photo' ? Images : Clapperboard} value={items.length} label={mediaType === 'photo' ? t('Total foto', 'Total photos') : t('Total video', 'Total videos')} />
+            <button type="button" onClick={openAddForm} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
+              {mediaType === 'photo' ? t('Tambah Foto', 'Add Photo') : t('Tambah Video', 'Add Video')}
+            </button>
+          </div>
         </header>
 
         {message && <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-200">{message}</p>}
@@ -212,36 +225,48 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
           <section className="rounded-2xl border border-slate-200/80 bg-white/85 p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04] sm:p-7">
             <h2 className="text-lg font-black text-slate-950 dark:text-white">{mediaType === 'photo' ? t('Foto yang dikelola', 'Managed photos') : t('Video yang dikelola', 'Managed videos')} ({items.length})</h2>
             {mediaType === 'video' && <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{t('Cukup tempel tautan YouTube saat menambah atau mengedit video. Thumbnail akan mengikuti video secara otomatis.', 'Paste a YouTube link when adding or editing a video. Its thumbnail will update automatically.')}</p>}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid gap-3">
               {items.map((item) => {
                 const videoId = item.media_type === 'video' ? getYouTubeVideoId(item.media_url) : null;
+                const thumbnail = item.media_type === 'photo'
+                  ? item.media_url
+                  : videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null;
                 return (
-                <article key={item.id} className="min-w-0 overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10">
-                  {item.media_type === 'photo' ? (
-                    <img src={item.media_url} alt={item.title} className="aspect-video w-full bg-slate-100 object-cover dark:bg-slate-900" />
-                  ) : videoId ? (
-                    <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt="" className="aspect-video w-full bg-slate-100 object-cover dark:bg-slate-900" />
-                  ) : (
-                    <div className="flex aspect-video items-center justify-center bg-slate-100 text-xs text-slate-500 dark:bg-slate-900 dark:text-slate-400">{t('Thumbnail tidak tersedia', 'Thumbnail unavailable')}</div>
-                  )}
-                  <div className="flex items-start justify-between gap-3 p-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-sky-300">{mediaType === 'photo' ? t('Foto', 'Photo') : t('Video YouTube', 'YouTube video')}</p>
-                      <h3 className="mt-1 break-words text-sm font-bold">{item.title}</h3>
+                  <article key={item.id} className="flex flex-col gap-4 overflow-hidden rounded-2xl border border-slate-100 p-4 dark:border-white/10 sm:flex-row">
+                    <div className="relative h-32 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-900 sm:w-48">
+                      {thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumbnail} alt={item.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500 dark:text-slate-400">
+                          {t('Thumbnail tidak tersedia', 'Thumbnail unavailable')}
+                        </div>
+                      )}
+                      {item.media_type === 'video' && thumbnail && (
+                        <span className="absolute inset-0 flex items-center justify-center">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white">
+                            <Play aria-hidden="true" className="ml-0.5 h-4 w-4 fill-current" />
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words font-bold">{item.title}</h3>
                       {item.title_en && <p className="mt-1 break-words text-xs text-slate-500 dark:text-slate-400">{item.title_en}</p>}
-                      {item.media_type === 'video' && <a href={item.media_url} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate text-xs text-slate-500 underline dark:text-slate-400">{item.media_url}</a>}
+                      {item.media_type === 'video' && (
+                        <a href={item.media_url} target="_blank" rel="noopener noreferrer" className="mt-1 block truncate text-xs text-blue-700 underline dark:text-sky-300">
+                          {item.media_url}
+                        </a>
+                      )}
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      <button type="button" disabled={busyId === item.id} onClick={() => openEditForm(item)} className="min-h-10 rounded-md border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-50 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300 dark:hover:bg-sky-400/20">{t('Edit', 'Edit')}</button>
-                      <button type="button" disabled={busyId === item.id} onClick={() => void remove(item)} className="min-h-10 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-bold text-red-600 transition-colors hover:bg-red-100 disabled:opacity-50 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-300 dark:hover:bg-red-400/20">
-                        {mediaType === 'photo' ? t('Hapus Foto', 'Delete Photo') : t('Hapus Video', 'Delete Video')}
-                      </button>
+                    <div className="flex shrink-0 gap-2 self-start sm:flex-col sm:self-center">
+                      <AdminEditButton onClick={() => openEditForm(item)} disabled={busyId === item.id} />
+                      <AdminDeleteButton onClick={() => void remove(item)} disabled={busyId === item.id} label={mediaType === 'photo' ? t('Hapus foto', 'Delete photo') : t('Hapus video', 'Delete video')} />
                     </div>
-                  </div>
-                </article>
+                  </article>
                 );
               })}
-              {items.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400 sm:col-span-2">{mediaType === 'photo' ? t('Belum ada foto.', 'No photos yet.') : t('Belum ada video.', 'No videos yet.')}</p>}
+              {items.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{mediaType === 'photo' ? t('Belum ada foto.', 'No photos yet.') : t('Belum ada video.', 'No videos yet.')}</p>}
             </div>
           </section>
         )}
@@ -249,53 +274,58 @@ export default function AdminGalleryPage({ mediaType }: { mediaType: MediaType }
         <AdminFormModal open={formOpen} title={editing
           ? mediaType === 'photo' ? t('Edit Foto', 'Edit Photo') : t('Edit Video YouTube', 'Edit YouTube Video')
           : mediaType === 'photo' ? t('Tambah Foto', 'Add Photo') : t('Tambah Video YouTube', 'Add YouTube Video')} onClose={() => setFormOpen(false)}>
-            <form onSubmit={save} className="space-y-4">
-              {message && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-400/20 dark:bg-red-950/40 dark:text-red-300">{message}</p>}
-              <p className="w-fit rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300">
-                {mediaType === 'photo' ? t('Jenis: Foto', 'Type: Photo') : t('Jenis: Video YouTube', 'Type: YouTube video')}
-              </p>
-              <label className="grid gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                {t('Judul / keterangan (Bahasa Indonesia)', 'Title / caption (Indonesian)')}
-                <input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} className="min-h-11 rounded-xl border border-slate-300/80 bg-white px-3 text-base font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white sm:text-sm" />
-              </label>
-              <label className="grid gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                {t('Judul / keterangan (Bahasa Inggris)', 'Title / caption (English)')}
-                <input required maxLength={180} value={titleEn} onChange={(event) => setTitleEn(event.target.value)} className="min-h-11 rounded-xl border border-slate-300/80 bg-white px-3 text-base font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white sm:text-sm" />
-              </label>
+            <form onSubmit={save} className="grid gap-4">
+              <AdminFormAlert message={message} />
+              <AdminFormTable>
               {mediaType === 'photo' ? (
-                <div className="space-y-2">
-                  <AdminImageField
-                    label={t('Foto galeri', 'Gallery photo')}
-                    imageUrl={editing?.media_type === 'photo' ? editing.media_url : null}
-                    file={file}
-                    removeImage={false}
-                    allowRemoveImage={false}
-                    onFileChange={setFile}
-                    onRemoveImage={() => setFile(null)}
-                    onRestoreImage={() => {}}
-                    unavailableLabel={t('Pilih foto untuk ditambahkan', 'Choose a photo to add')}
-                    chooseImageLabel={editing ? t('Pilih foto pengganti (opsional)', 'Choose a replacement photo (optional)') : t('Pilih foto', 'Choose a photo')}
-                    removeImageLabel={t('Hapus pilihan', 'Clear selection')}
-                    restoreImageLabel={t('Batalkan', 'Cancel')}
-                  />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t('JPG, PNG, atau WebP · maksimal 10 MB.', 'JPG, PNG, or WebP · up to 10 MB.')}</p>
-                </div>
+                <AdminImageField
+                  label={t('Foto', 'Photo')}
+                  imageUrl={editing?.media_type === 'photo' ? editing.media_url : null}
+                  file={file}
+                  removeImage={false}
+                  allowRemoveImage={Boolean(editing)}
+                  onFileChange={setFile}
+                  onRemoveImage={() => {
+                    // Foto adalah isi utama item galeri, jadi "hapus foto" menghapus item ini.
+                    if (!editing) return;
+                    void remove(editing).then((deleted) => {
+                      if (deleted) {
+                        setFormOpen(false);
+                        setEditing(null);
+                      }
+                    });
+                  }}
+                  onRestoreImage={() => {}}
+                  unavailableLabel={t('Klik untuk memilih foto', 'Click to choose a photo')}
+                  chooseImageLabel={t('Pilih foto', 'Choose photo')}
+                  removeImageLabel={t('Hapus foto dari galeri', 'Delete photo from gallery')}
+                  restoreImageLabel={t('Batalkan', 'Cancel')}
+                />
               ) : (
-                <div className="space-y-3">
-                  <label className="grid gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                    {t('Tautan video YouTube', 'YouTube video link')}
-                    <input required type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://youtu.be/…" className="min-h-11 rounded-xl border border-slate-300/80 bg-white px-3 text-base font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white sm:text-sm" />
-                  </label>
-                  <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">{t('Cukup tempel tautan YouTube. Thumbnail akan diambil otomatis dari YouTube.', 'Paste the YouTube link. Its thumbnail will be loaded automatically from YouTube.')}</p>
-                  {getYouTubeVideoId(videoUrl) && <img src={`https://i.ytimg.com/vi/${getYouTubeVideoId(videoUrl)}/hqdefault.jpg`} alt="" className="aspect-video w-full rounded-xl bg-slate-100 object-cover dark:bg-slate-900" />}
-                </div>
+                <AdminField
+                  label={t('Tautan video YouTube', 'YouTube video link')}
+                  hint={t('Tempel tautan YouTube. Thumbnail diambil otomatis.', 'Paste the YouTube link. The thumbnail is loaded automatically.')}
+                >
+                  <input required type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://youtu.be/…" className={adminInputClass} />
+                  {getYouTubeVideoId(videoUrl) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`https://i.ytimg.com/vi/${getYouTubeVideoId(videoUrl)}/hqdefault.jpg`} alt="" className="mt-2 aspect-video w-full rounded-xl bg-slate-100 object-cover dark:bg-slate-900" />
+                  )}
+                </AdminField>
               )}
-              <button type="submit" disabled={saving} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">
-                {saving ? t('Menyimpan…', 'Saving…') : editing ? t('Simpan perubahan', 'Save changes') : t('Tambahkan ke galeri', 'Add to gallery')}
-              </button>
+              <AdminField label={t('Judul / keterangan', 'Title / caption')}>
+                <input required maxLength={180} placeholder={t('Contoh: Upacara Hari Pahlawan 2026', 'Example: Heroes Day Ceremony 2026')} value={title} onChange={(event) => setTitle(event.target.value)} className={adminInputClass} />
+              </AdminField>
+              </AdminFormTable>
+              <AdminFormActions
+                saving={saving}
+                submitLabel={editing ? t('Simpan perubahan', 'Save changes') : t('Tambahkan ke galeri', 'Add to gallery')}
+                onCancel={() => setFormOpen(false)}
+              />
             </form>
         </AdminFormModal>
       </div>
+      {confirmDialog}
     </div>
   );
 }

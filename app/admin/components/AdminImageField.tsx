@@ -1,6 +1,8 @@
 'use client';
 
-import { ImageOff } from 'lucide-react';
+import { useEffect, useId, useMemo } from 'react';
+import { ImagePlus, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { useLang } from '@/lib/i18n';
 
 type AdminImageFieldProps = {
   label: string;
@@ -15,6 +17,7 @@ type AdminImageFieldProps = {
   chooseImageLabel: string;
   removeImageLabel: string;
   restoreImageLabel: string;
+  hint?: string;
 };
 
 export default function AdminImageField({
@@ -30,40 +33,82 @@ export default function AdminImageField({
   chooseImageLabel,
   removeImageLabel,
   restoreImageLabel,
+  hint,
 }: AdminImageFieldProps) {
+  const { t } = useLang();
+  const inputId = useId();
+  const filePreview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+
+  useEffect(() => () => {
+    if (filePreview) URL.revokeObjectURL(filePreview);
+  }, [filePreview]);
+
+  const previewUrl = filePreview || (!removeImage ? imageUrl : null);
+  const canRemove = Boolean(file) || (Boolean(imageUrl) && allowRemoveImage && !removeImage);
+  const iconButton = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2';
+
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-bold">{label}</p>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        {imageUrl && !removeImage ? (
-          <img src={imageUrl} alt="" className="h-28 w-full shrink-0 rounded-xl bg-blue-50 object-cover dark:bg-slate-800 sm:w-40" />
-        ) : (
-          <div role="img" aria-label={unavailableLabel} className="flex h-28 w-full shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-2 text-center text-xs font-medium text-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-500 sm:w-40">
-            <ImageOff aria-hidden="true" className="h-6 w-6" />
-            <span>{unavailableLabel}</span>
-          </div>
-        )}
-        <div className="min-w-0 space-y-2">
-          <label className="grid gap-2 text-xs font-bold">
-            {chooseImageLabel}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
-              className="w-full rounded-xl border bg-slate-50 p-2.5 text-sm font-normal dark:border-white/10 dark:bg-slate-900"
-            />
-          </label>
-          {file && <p className="break-all text-xs text-slate-500 dark:text-slate-400">{file.name}</p>}
-          {imageUrl && allowRemoveImage && (
-            <button
-              type="button"
-              onClick={removeImage ? onRestoreImage : onRemoveImage}
-              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-600 transition-colors hover:bg-red-100 dark:border-red-400/30 dark:bg-red-400/10 dark:text-red-300 dark:hover:bg-red-400/20"
+    <div className="grid gap-1.5 px-4 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center sm:gap-0">
+      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-950">
+          {previewUrl ? (
+            <label
+              htmlFor={inputId}
+              title={t('Ganti foto', 'Change photo')}
+              aria-label={t('Ganti foto', 'Change photo')}
+              className="group block h-full w-full cursor-pointer"
             >
-              {removeImage ? restoreImageLabel : removeImageLabel}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewUrl} alt="" className="h-full w-full object-cover" />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:bg-black/25 [@media(hover:none)]:opacity-100">
+                <Pencil aria-hidden="true" className="h-5 w-5" />
+              </span>
+            </label>
+          ) : (
+            <label
+              htmlFor={inputId}
+              title={chooseImageLabel}
+              aria-label={unavailableLabel}
+              className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-sky-400/10 dark:hover:text-sky-300"
+            >
+              <ImagePlus aria-hidden="true" className="h-5 w-5" />
+              <span className="text-[11px] font-semibold">{chooseImageLabel}</span>
+            </label>
+          )}
+        </div>
+        <input
+          id={inputId}
+          type="file"
+          accept="image/jpeg,image/png"
+          onChange={(event) => {
+            onFileChange(event.target.files?.[0] ?? null);
+            event.target.value = '';
+          }}
+          className="sr-only"
+        />
+        <div className="grid min-w-0 flex-1 gap-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+          {file && <p className="break-all text-sm font-medium text-slate-900 dark:text-slate-100">{file.name}</p>}
+          {!file && removeImage && <p>{t('Foto akan dihapus saat disimpan.', 'The photo will be removed when you save.')}</p>}
+          <p>{hint || t('JPG atau PNG · maks. 10 MB', 'JPG or PNG · max. 10 MB')}</p>
+          {!file && removeImage && imageUrl && (
+            <button type="button" onClick={onRestoreImage} className="inline-flex w-fit items-center gap-1 font-semibold text-blue-700 hover:underline dark:text-sky-300">
+              <RotateCcw aria-hidden="true" className="h-3 w-3" />
+              {restoreImageLabel}
             </button>
           )}
         </div>
+        {canRemove && (
+          <button
+            type="button"
+            onClick={() => (file ? onFileChange(null) : onRemoveImage())}
+            aria-label={file ? t('Batalkan pilihan foto', 'Undo photo selection') : removeImageLabel}
+            title={file ? t('Batalkan pilihan foto', 'Undo photo selection') : removeImageLabel}
+            className={`${iconButton} text-red-600 hover:bg-red-50 focus-visible:ring-red-500 dark:text-red-300 dark:hover:bg-red-400/10`}
+          >
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -5,9 +5,8 @@ import { useLang } from '@/lib/i18n';
 export default function Footer() {
   const pathname = usePathname();
   const { t } = useLang();
-  if (pathname.startsWith('/admin') || pathname === '/kontak') {
-    return null;
-  }
+  const isContactPage = pathname === '/kontak';
+  if (pathname.startsWith('/admin')) return null;
   const WA_ADMIN = "https://wa.me/6285147777650";
   const IG_URL = "https://www.instagram.com/smpmuhkembaran/";
   const FB_URL = "https://www.facebook.com/smpmuhkembaran/";
@@ -27,7 +26,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
 
           {/* Kolom 1: Identitas Sekolah & Logo (5 Kolom) */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className={`${isContactPage ? 'lg:col-span-12' : 'lg:col-span-5'} space-y-5`}>
             <div className="flex items-center gap-3.5">
               <div className="w-14 h-14 rounded-2xl bg-white/10 p-1.5 backdrop-blur-md border border-white/20 shadow-md flex items-center justify-center">
                 <img
@@ -46,12 +45,12 @@ export default function Footer() {
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed max-w-md">
+            <p className={`text-xs leading-relaxed text-slate-300 ${isContactPage ? 'max-w-3xl' : 'max-w-md'}`}>
               {t("Lembaga pendidikan tingkat menengah pertama di bawah naungan Majelis Dikdasmen Muhammadiyah yang berkomitmen mencetak generasi Qur'ani, cerdas, berkarakter, dan berdaya saing global.", "A junior high school under the Muhammadiyah Council for Primary and Secondary Education, committed to nurturing a Qur'anic, intelligent, high-character generation that competes globally.")}
             </p>
 
             {/* Media Sosial dengan Pill Glass Button */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {!isContactPage && <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <a
                 href={IG_URL}
                 target="_blank"
@@ -85,11 +84,11 @@ export default function Footer() {
                 <span className="text-cyan-300">♪</span>
                 <span>TikTok</span>
               </a>
-            </div>
+            </div>}
           </div>
 
           {/* Kolom 2: Kontak & Layanan Cepat (3 Kolom) */}
-          <div className="lg:col-span-3 space-y-4">
+          {!isContactPage && <div className="lg:col-span-3 space-y-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-blue-300">
               {t('Layanan & Kontak', 'Services & Contact')}
             </h4>
@@ -118,10 +117,10 @@ export default function Footer() {
               </div>
 
             </div>
-          </div>
+          </div>}
 
           {/* Kolom 3: Peta Lokasi dengan Frame Kaca (4 Kolom) */}
-          <div className="lg:col-span-4 flex flex-col justify-between">
+          {!isContactPage && <div className="lg:col-span-4 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-blue-300">
                 {t('Peta Lokasi', 'Location Map')}
@@ -136,7 +135,7 @@ export default function Footer() {
                 loading="lazy"
               />
             </div>
-          </div>
+          </div>}
 
         </div>
 

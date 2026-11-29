@@ -25,6 +25,7 @@ type Applicant = {
   birth_place: string;
   birth_date: string;
   nik: string;
+  address: string;
   guardian_whatsapp: string;
 };
 type DocumentDetails = {
@@ -91,6 +92,7 @@ function parseApplicant(body: JsonObject): Applicant {
     birth_place: textField(body, 'birthPlace', 100),
     birth_date: birthDate,
     nik,
+    address: textField(body, 'address', 500),
     guardian_whatsapp: validateWhatsappNumber(textField(body, 'guardianWhatsapp', 13)),
   };
 }

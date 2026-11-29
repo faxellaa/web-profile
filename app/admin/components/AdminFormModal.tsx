@@ -57,7 +57,7 @@ export default function AdminFormModal({ open, title, onClose, children }: Admin
         tabIndex={-1}
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/80 bg-white text-slate-800 shadow-2xl outline-none dark:border-white/10 dark:bg-slate-900 dark:text-slate-100"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-5 py-4 backdrop-blur dark:border-white/10 dark:bg-slate-900/95 sm:px-7">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 bg-white px-5 pb-2 pt-5 dark:bg-slate-900 sm:px-7 sm:pt-6">
           <h2 id={titleId} className="text-lg font-black">{title}</h2>
           <button
             type="button"
@@ -68,7 +68,7 @@ export default function AdminFormModal({ open, title, onClose, children }: Admin
             ×
           </button>
         </div>
-        <div className="p-5 sm:p-7">{children}</div>
+        <div className="px-5 pb-5 pt-3 sm:px-7 sm:pb-7">{children}</div>
       </div>
     </div>
   );

@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Download, FileDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Mail, Trash2 } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { exportAdminReportToPdf, type AdminReport } from '@/lib/admin-report-pdf';
+import { exportAdminReportToDocx } from '@/lib/admin-report-docx';
+import { exportAdminReportToXlsx } from '@/lib/admin-report-xlsx';
 import AdminNavbar from '../components/navbar';
+import AdminStatBox from '../components/AdminStatBox';
+import useConfirmDialog from '../components/useConfirmDialog';
 import AdminFormModal from '../components/AdminFormModal';
+import AdminExportMenu, { type ExportFormat } from '../components/AdminExportMenu';
 
 type LetterStatus = 'Baru' | 'Diproses' | 'Selesai';
 type StatusFilter = 'Semua' | LetterStatus;
@@ -45,6 +50,13 @@ type ReportRow = Pick<
 >;
 
 const PAGE_SIZE = 5;
+const reportDate = (value: string | Date, withTime = false) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const day = `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`;
+  return withTime ? `${day} ${pad(date.getHours())}.${pad(date.getMinutes())}` : day;
+};
 const EXPORT_BATCH_SIZE = 500;
 const SIGNED_URL_EXPIRY_SECONDS = 30 * 24 * 60 * 60;
 const SIGNED_URL_BATCH_SIZE = 100;
@@ -59,6 +71,7 @@ function letterStatusLabel(status: LetterStatus, t: (id: string, en: string) => 
 export default function AdminSuratMasukPage() {
   const router = useRouter();
   const { t } = useLang();
+  const { confirmAction, confirmDialog } = useConfirmDialog();
   const [letters, setLetters] = useState<IncomingLetter[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('Semua');
   const [search, setSearch] = useState('');
@@ -69,8 +82,9 @@ export default function AdminSuratMasukPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [busyId, setBusyId] = useState('');
   const [busyAttachmentPath, setBusyAttachmentPath] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'' | ExportFormat>('');
   const [selectedLetter, setSelectedLetter] = useState<IncomingLetter | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -126,7 +140,61 @@ export default function AdminSuratMasukPage() {
 
     void loadLetters();
     return () => { active = false; };
-  }, [page, router, search, statusFilter, t]);
+  }, [page, reloadKey, router, search, statusFilter, t]);
+
+  const deleteLetter = async (letter: IncomingLetter) => {
+    if (!await confirmAction(t(
+      `Hapus permanen surat dari ${letter.sender_name} (perihal: ${letter.subject})? Lampirannya juga akan dihapus dan tindakan ini tidak dapat dibatalkan.`,
+      `Permanently delete the letter from ${letter.sender_name} (subject: ${letter.subject})? Its attachment will also be deleted, and this cannot be undone.`,
+    ))) return;
+
+    setBusyId(letter.id);
+    setErrorMessage('');
+
+    try {
+      const { data, error } = await supabase
+        .from('incoming_letters')
+        .delete()
+        .eq('id', letter.id)
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        console.error('Failed to delete incoming letter:', error);
+        setErrorMessage(t('Surat masuk belum berhasil dihapus.', 'The incoming letter could not be deleted.'));
+        return;
+      }
+      if (!data) {
+        setErrorMessage(t('Surat tidak ditemukan. Muat ulang daftar lalu coba lagi.', 'The letter was not found. Reload the list and try again.'));
+        return;
+      }
+
+      setSelectedLetter((current) => current?.id === letter.id ? null : current);
+      if (letters.length === 1 && page > 0) {
+        setPage((current) => current - 1);
+      } else {
+        setReloadKey((current) => current + 1);
+      }
+
+      if (letter.attachment_path) {
+        const { error: storageError } = await supabase.storage
+          .from('incoming-mail-attachments')
+          .remove([letter.attachment_path]);
+        if (storageError) {
+          console.error('Failed to remove deleted incoming letter attachment:', storageError);
+          setErrorMessage(t(
+            `Surat sudah dihapus, tetapi lampirannya belum terhapus. Hubungi administrator dan sebutkan ID ${letter.id}.`,
+            `The letter was deleted, but its attachment could not be removed. Contact an administrator and provide ID ${letter.id}.`,
+          ));
+        }
+      }
+    } catch (error) {
+      console.error('Unexpected error while deleting an incoming letter:', error);
+      setErrorMessage(t('Terjadi kesalahan saat menghapus surat masuk.', 'An error occurred while deleting the incoming letter.'));
+    } finally {
+      setBusyId('');
+    }
+  };
 
   const updateStatus = async (letter: IncomingLetter, status: LetterStatus) => {
     setBusyId(letter.id);
@@ -181,8 +249,8 @@ export default function AdminSuratMasukPage() {
     }
   };
 
-  const exportReport = async () => {
-    setExporting(true);
+  const exportReport = async (format: ExportFormat) => {
+    setExporting(format);
     setErrorMessage('');
 
     try {
@@ -239,20 +307,21 @@ export default function AdminSuratMasukPage() {
       const report: AdminReport = {
         title: 'Laporan Data Surat Masuk',
         fileName: `surat-masuk-${new Date().toISOString().slice(0, 10)}`,
-        period: `Periode: Seluruh data / ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
+        period: `Periode: Keseluruhan Data / ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
+        signerRole: 'Petugas Tata Usaha',
         columns: [
-          { header: 'No.', width: 8 },
-          { header: 'Tanggal diterima', width: 21 },
-          { header: 'Nama pengirim', width: 26 },
-          { header: 'Instansi / organisasi', width: 26 },
-          { header: 'Nomor WhatsApp', width: 24 },
-          { header: 'Nomor surat', width: 22 },
-          { header: 'Tanggal surat', width: 18 },
-          { header: 'Ditujukan kepada', width: 24 },
-          { header: 'Perihal', width: 30 },
-          { header: 'Ringkasan / isi surat', width: 54 },
-          { header: 'Lampiran', width: 32 },
-          { header: 'Status', width: 16 },
+          { header: 'No.', width: 7, align: 'center' },
+          { header: 'Tgl Diterima', width: 15, align: 'center' },
+          { header: 'Nama Pengirim', width: 20 },
+          { header: 'Instansi / Organisasi', width: 20 },
+          { header: 'No. WhatsApp', width: 21 },
+          { header: 'No. Surat', width: 16 },
+          { header: 'Tgl Surat', width: 15, align: 'center' },
+          { header: 'Ditujukan Kepada', width: 18 },
+          { header: 'Perihal', width: 24 },
+          { header: 'Ringkasan / Isi Surat', width: 44 },
+          { header: 'Lampiran', width: 24 },
+          { header: 'Status', width: 13, align: 'center' },
         ],
         rows: allLetters.map((letter, index) => {
           const attachment = letter.attachment_path
@@ -264,12 +333,12 @@ export default function AdminSuratMasukPage() {
             : '—';
           return [
             String(index + 1),
-            new Date(letter.submitted_at).toLocaleString('id-ID'),
+            reportDate(letter.submitted_at, true),
             letter.sender_name,
             letter.institution,
             letter.contact,
             letter.letter_number,
-            letter.letter_date || '—',
+            letter.letter_date ? reportDate(`${letter.letter_date}T00:00:00`) : '—',
             letter.recipient,
             letter.subject,
             letter.summary,
@@ -279,12 +348,14 @@ export default function AdminSuratMasukPage() {
         }),
       };
 
-      await exportAdminReportToPdf(report);
+      if (format === 'docx') await exportAdminReportToDocx(report);
+      else if (format === 'xlsx') await exportAdminReportToXlsx(report);
+      else await exportAdminReportToPdf(report);
     } catch (error) {
       console.error('Unexpected error while creating the incoming mail report:', error);
       setErrorMessage(t('Terjadi kesalahan saat membuat laporan surat masuk.', 'An error occurred while creating the incoming mail report.'));
     } finally {
-      setExporting(false);
+      setExporting('');
     }
   };
 
@@ -302,21 +373,9 @@ export default function AdminSuratMasukPage() {
               {t('Kelola surat masuk langsung di admin. Data baru disimpan di database sekolah, bukan spreadsheet online.', 'Manage incoming mail in the admin panel. New submissions are stored in the school database, not an online spreadsheet.')}
             </p>
           </div>
-          <div className="grid gap-1 sm:justify-items-end">
-            <div className="flex flex-wrap gap-2 sm:justify-end">
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={() => void exportReport()}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
-              >
-                <FileDown aria-hidden="true" className="h-4 w-4" />
-                {exporting ? t('Menyiapkan PDF…', 'Preparing PDF…') : t('Ekspor PDF', 'Export PDF')}
-              </button>
-            </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {t(`${totalLetters} surat tersimpan`, `${totalLetters} letters stored`)}
-            </span>
+          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+            <AdminStatBox icon={Mail} value={totalLetters} label={t('Total surat', 'Total letters')} />
+            <AdminExportMenu exporting={exporting} onExport={(format) => void exportReport(format)} />
           </div>
         </header>
 
@@ -326,7 +385,8 @@ export default function AdminSuratMasukPage() {
           </p>
         )}
 
-        <section className="grid gap-3 rounded-xl border border-slate-200/80 bg-white/80 p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04] sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-end sm:p-4">
+        <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white/85 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="grid gap-3 border-b border-slate-200/80 p-3 dark:border-white/10 sm:grid-cols-[minmax(0,1fr)_14rem_auto] sm:items-end sm:p-4">
           <label className="grid gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
             {t('Cari nama pengirim', 'Search sender name')}
             <input
@@ -351,19 +411,19 @@ export default function AdminSuratMasukPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {filteredCount} {t('surat', 'letters')}
           </p>
-        </section>
+          </div>
 
         {loading ? (
           <div className="admin-loading" role="status"><span>{t('Memuat surat masuk…', 'Loading incoming mail…')}</span></div>
         ) : letters.length === 0 ? (
-          <p className="rounded-2xl border border-slate-200/80 bg-white/70 p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+          <p className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
             {t('Belum ada surat masuk yang sesuai.', 'No matching incoming letters were found.')}
           </p>
         ) : (
-          <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white/85 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+          <div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
-                <thead className="bg-slate-100 text-[11px] font-bold text-slate-700 dark:bg-sky-950/70 dark:text-sky-100">
+                <thead className="border-b border-slate-200/80 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:text-slate-400">
                   <tr>
                     <th scope="col" className="w-12 px-3 py-3">{t('No.', 'No.')}</th>
                     <th scope="col" className="w-48 px-4 py-3">{t('Tanggal diterima', 'Received')}</th>
@@ -374,7 +434,7 @@ export default function AdminSuratMasukPage() {
                 <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
                   {letters.map((letter, index) => {
                     return (
-                      <tr key={letter.id} className="transition-colors odd:bg-white even:bg-slate-50/60 hover:bg-slate-100/70 dark:odd:bg-slate-950/25 dark:even:bg-sky-950/20 dark:hover:bg-sky-900/30">
+                      <tr key={letter.id} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.03]">
                           <td className="px-3 py-3 align-middle text-xs font-medium text-slate-500 dark:text-slate-400">
                             {page * PAGE_SIZE + index + 1}
                           </td>
@@ -408,6 +468,16 @@ export default function AdminSuratMasukPage() {
                               >
                                 {t('Lihat selengkapnya', 'See more')}
                               </button>
+                              <button
+                                type="button"
+                                disabled={busyId === letter.id}
+                                onClick={() => void deleteLetter(letter)}
+                                aria-label={t(`Hapus surat dari ${letter.sender_name}`, `Delete letter from ${letter.sender_name}`)}
+                                title={t('Hapus', 'Delete')}
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white text-red-700 outline-none transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-400/30 dark:bg-white/[0.04] dark:text-red-300 dark:hover:bg-red-400/10"
+                              >
+                                <Trash2 aria-hidden="true" className="h-4 w-4" />
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -416,8 +486,9 @@ export default function AdminSuratMasukPage() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </div>
         )}
+        </section>
 
         {!loading && letters.length > 0 && (
           <nav aria-label={t('Halaman surat masuk', 'Incoming mail pages')} className="flex items-center justify-center gap-3">
@@ -459,46 +530,67 @@ export default function AdminSuratMasukPage() {
       >
         {selectedLetter && (
           <div className="grid gap-3">
-            <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: t('Instansi / organisasi', 'Institution / organization'), value: selectedLetter.institution },
-                { label: t('Nomor WhatsApp', 'WhatsApp number'), value: selectedLetter.contact },
-                { label: t('Nomor surat', 'Letter number'), value: selectedLetter.letter_number },
-                { label: t('Tanggal surat', 'Letter date'), value: selectedLetter.letter_date || '—' },
-                { label: t('Ditujukan kepada', 'Attention to'), value: selectedLetter.recipient },
-                { label: t('Perihal', 'Subject'), value: selectedLetter.subject },
-              ].map(({ label, value }) => (
-                <div key={label} className="min-w-0 rounded-lg bg-slate-50/80 p-3 dark:bg-white/[0.035]">
-                  <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</dt>
-                  <dd className="mt-1 break-words text-sm font-medium">{value || '—'}</dd>
-                </div>
-              ))}
-              <div className="min-w-0 rounded-lg bg-slate-50/80 p-3 sm:col-span-2 xl:col-span-4 dark:bg-white/[0.035]">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('Ringkasan / isi surat', 'Letter summary / message')}</dt>
-                <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium">{selectedLetter.summary || '—'}</dd>
-              </div>
-            </dl>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3 dark:border-white/10">
-              <span className="min-w-0 break-all text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {selectedLetter.attachment_path
-                  ? selectedLetter.attachment_name || t('Lampiran surat', 'Letter attachment')
-                  : t('Belum ada lampiran', 'No attachment')}
-              </span>
-              {selectedLetter.attachment_path && (
-                <button
-                  type="button"
-                  disabled={busyAttachmentPath === selectedLetter.attachment_path}
-                  onClick={() => void downloadAttachment(selectedLetter.attachment_path!)}
-                  className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
-                >
-                  <Download aria-hidden="true" className="h-4 w-4" />
-                  {busyAttachmentPath === selectedLetter.attachment_path ? t('Mengunduh…', 'Downloading…') : t('Unduh lampiran', 'Download attachment')}
-                </button>
-              )}
+            <div className="overflow-hidden rounded-xl border border-slate-200/80 dark:border-white/10">
+              <table className="w-full border-collapse text-left text-sm">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
+                  {([
+                    { label: t('Nama pengirim', 'Sender name'), value: selectedLetter.sender_name },
+                    { label: t('Instansi / organisasi', 'Institution / organization'), value: selectedLetter.institution },
+                    { label: t('Nomor WhatsApp', 'WhatsApp number'), value: /^\d+$/.test(selectedLetter.contact) ? `+${selectedLetter.contact}` : selectedLetter.contact },
+                    { label: t('Nomor surat', 'Letter number'), value: selectedLetter.letter_number },
+                    {
+                      label: t('Tanggal surat', 'Letter date'),
+                      value: selectedLetter.letter_date
+                        ? new Date(`${selectedLetter.letter_date}T00:00:00`).toLocaleDateString('id-ID', { dateStyle: 'long' })
+                        : '',
+                    },
+                    { label: t('Ditujukan kepada', 'Attention to'), value: selectedLetter.recipient },
+                    { label: t('Perihal', 'Subject'), value: selectedLetter.subject },
+                    { label: t('Ringkasan / isi surat', 'Letter summary / message'), value: selectedLetter.summary, multiline: true },
+                    { label: t('Status', 'Status'), value: letterStatusLabel(selectedLetter.status, t) },
+                  ] satisfies { label: string; value: string; multiline?: boolean }[]).map(({ label, value, multiline }) => (
+                    <tr key={label}>
+                      <th scope="row" className="w-40 px-4 py-2.5 align-top text-xs font-semibold text-slate-500 dark:text-slate-400 sm:w-52">
+                        {label}
+                      </th>
+                      <td className={`px-4 py-2.5 align-top font-medium text-slate-900 dark:text-slate-100 ${multiline ? 'whitespace-pre-wrap' : ''} break-words`}>
+                        {value || '—'}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th scope="row" className="px-4 py-2.5 align-middle text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {t('Lampiran', 'Attachment')}
+                    </th>
+                    <td className="px-4 py-2 align-middle">
+                      {selectedLetter.attachment_path ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="min-w-0 break-all font-medium text-slate-900 dark:text-slate-100">
+                            {selectedLetter.attachment_name || t('Lampiran surat', 'Letter attachment')}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busyAttachmentPath === selectedLetter.attachment_path}
+                            onClick={() => void downloadAttachment(selectedLetter.attachment_path!)}
+                            aria-label={t('Unduh lampiran', 'Download attachment')}
+                            title={t('Unduh', 'Download')}
+                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-blue-700 outline-none transition-colors hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-wait disabled:opacity-50 dark:text-sky-300 dark:hover:bg-sky-400/10"
+                          >
+                            <Download aria-hidden="true" className={`h-4 w-4 ${busyAttachmentPath === selectedLetter.attachment_path ? 'animate-pulse' : ''}`} />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{t('Belum ada lampiran', 'No attachment')}</span>
+                      )}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         )}
       </AdminFormModal>
+      {confirmDialog}
     </div>
   );
 }
