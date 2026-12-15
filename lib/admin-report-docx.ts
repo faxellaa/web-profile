@@ -1,8 +1,9 @@
 import {
-  HEADMASTER_SIGNER, LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
-  NIP_DOTS, NIP_NIK_DOTS, SIGNATURE_DOTS, cellText, downloadBlob, fetchBytes, signatureDate,
+  LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
+  cellText, downloadBlob, fetchBytes, signatureBlocks,
   type AdminReport,
 } from '@/lib/admin-report-layout';
+import type { SignatureLine } from '@/lib/admin-report-layout';
 
 // Ekspor laporan admin ke Word (.docx): A4 landscape, kop di header setiap
 // halaman, "Halaman x dari y" di footer, tabel, lalu blok tanda tangan.
@@ -135,6 +136,14 @@ export async function exportAdminReportToDocx(report: AdminReport): Promise<void
     children: [new TextRun({ text, bold: options.bold, underline: options.underline ? {} : undefined, size: 21, font: FONT_BODY })],
   });
   const half = Math.floor(contentWidth / 2);
+  const blocks = signatureBlocks(report);
+  const signatureCell = (lines: SignatureLine[] | null, width: number) => new TableCell({
+    width: { size: width, type: WidthType.DXA },
+    borders: noBorders,
+    children: lines
+      ? lines.map((line, index) => signatureParagraph(line.text, { bold: line.bold, underline: line.underline, before: index === 2 ? 1100 : 0 }))
+      : [new Paragraph({ children: [] })],
+  });
   const signature = new Table({
     width: { size: contentWidth, type: WidthType.DXA },
     columnWidths: [half, contentWidth - half],
@@ -142,28 +151,7 @@ export async function exportAdminReportToDocx(report: AdminReport): Promise<void
     borders: { ...noBorders, insideHorizontal: none, insideVertical: none },
     rows: [new TableRow({
       cantSplit: true,
-      children: [
-        new TableCell({
-          width: { size: half, type: WidthType.DXA },
-          borders: noBorders,
-          children: [
-            signatureParagraph(HEADMASTER_SIGNER.title),
-            signatureParagraph(HEADMASTER_SIGNER.role),
-            signatureParagraph(HEADMASTER_SIGNER.name, { bold: true, underline: true, before: 1100 }),
-            signatureParagraph(NIP_DOTS),
-          ],
-        }),
-        new TableCell({
-          width: { size: contentWidth - half, type: WidthType.DXA },
-          borders: noBorders,
-          children: [
-            signatureParagraph(signatureDate()),
-            signatureParagraph(report.signerRole),
-            signatureParagraph(SIGNATURE_DOTS, { bold: true, before: 1100 }),
-            signatureParagraph(NIP_NIK_DOTS),
-          ],
-        }),
-      ],
+      children: [signatureCell(blocks.left, half), signatureCell(blocks.right, contentWidth - half)],
     })],
   });
 

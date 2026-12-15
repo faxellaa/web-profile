@@ -1,8 +1,9 @@
 import {
-  HEADMASTER_SIGNER, LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
-  NIP_DOTS, NIP_NIK_DOTS, SIGNATURE_DOTS, cellText, downloadBlob, fetchBytes, signatureDate,
+  LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
+  cellText, downloadBlob, fetchBytes, signatureBlocks,
   type AdminReport,
 } from '@/lib/admin-report-layout';
+import type { SignatureLine } from '@/lib/admin-report-layout';
 
 // Ekspor laporan admin ke Excel (.xlsx) dengan tata letak yang sama:
 // kop (baris 1-6), judul (8), periode (9), header tabel (11), data, tanda tangan.
@@ -118,26 +119,21 @@ export async function exportAdminReportToXlsx(report: AdminReport): Promise<void
   const signatureTop = HEADER_ROW + report.rows.length + 3;
   const leftEnd = sheet.getColumn(Math.max(1, Math.floor(columnCount / 2))).letter;
   const rightStart = sheet.getColumn(Math.min(columnCount, Math.floor(columnCount / 2) + 1)).letter;
-  const signatureRows: [string, string, { bold?: boolean; underline?: boolean }][] = [
-    [HEADMASTER_SIGNER.title, signatureDate(), {}],
-    [HEADMASTER_SIGNER.role, report.signerRole, {}],
-    ['', '', {}],
-    [HEADMASTER_SIGNER.name, SIGNATURE_DOTS, { bold: true }],
-    [NIP_DOTS, NIP_NIK_DOTS, {}],
-  ];
-  signatureRows.forEach(([left, right, style], index) => {
+  const blocks = signatureBlocks(report);
+  const lineOrder: (number | null)[] = [0, 1, null, 2, 3];
+  lineOrder.forEach((lineIndex, index) => {
     const rowNumber = signatureTop + index;
     sheet.mergeCells(`A${rowNumber}:${leftEnd}${rowNumber}`);
     sheet.mergeCells(`${rightStart}${rowNumber}:${lastColumn}${rowNumber}`);
-    const leftCell = sheet.getCell(`A${rowNumber}`);
-    const rightCell = sheet.getCell(`${rightStart}${rowNumber}`);
-    leftCell.value = left;
-    rightCell.value = right;
-    leftCell.font = { name: 'Times New Roman', size: 10.5, bold: style.bold, underline: index === 3 };
-    rightCell.font = { name: 'Times New Roman', size: 10.5, bold: style.bold };
-    leftCell.alignment = { horizontal: 'center', vertical: 'middle' };
-    rightCell.alignment = { horizontal: 'center', vertical: 'middle' };
-    sheet.getRow(rowNumber).height = index === 2 ? 48 : 16;
+    const targets: [SignatureLine[] | null, string][] = [[blocks.left, `A${rowNumber}`], [blocks.right, `${rightStart}${rowNumber}`]];
+    for (const [lines, address] of targets) {
+      const cell = sheet.getCell(address);
+      const line = lines && lineIndex !== null ? lines[lineIndex] : null;
+      cell.value = line?.text ?? '';
+      cell.font = { name: 'Times New Roman', size: 10.5, bold: line?.bold, underline: line?.underline };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+    sheet.getRow(rowNumber).height = lineIndex === null ? 48 : 16;
   });
 
   const buffer = await workbook.xlsx.writeBuffer();

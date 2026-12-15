@@ -1,10 +1,11 @@
 import type { CellHookData } from 'jspdf-autotable';
 import type { jsPDF } from 'jspdf';
 import {
-  HEADMASTER_SIGNER, LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
-  NIP_DOTS, NIP_NIK_DOTS, SIGNATURE_DOTS, cellText, downloadBlob, fetchBytes, signatureDate,
+  LETTERHEAD_LINES, LOGO_LEFT_RATIO, LOGO_LEFT_URL, LOGO_RIGHT_RATIO, LOGO_RIGHT_URL,
+  cellText, downloadBlob, fetchBytes, signatureBlocks,
   type AdminReport,
 } from '@/lib/admin-report-layout';
+import type { SignatureLine } from '@/lib/admin-report-layout';
 
 export type { AdminReport, AdminReportCell, AdminReportColumn } from '@/lib/admin-report-layout';
 
@@ -41,31 +42,28 @@ function drawLetterhead(doc: jsPDF, logoLeft: Uint8Array, logoRight: Uint8Array)
   doc.line(MARGIN_X, LETTERHEAD_BOTTOM - 1, pageWidth - MARGIN_X, LETTERHEAD_BOTTOM - 1);
 }
 
-function drawSignature(doc: jsPDF, top: number, signerRole: string): void {
+function drawSignature(doc: jsPDF, top: number, report: AdminReport): void {
   const pageWidth = doc.internal.pageSize.getWidth();
   const contentWidth = pageWidth - MARGIN_X * 2;
-  const leftX = MARGIN_X + contentWidth * 0.2;
-  const rightX = MARGIN_X + contentWidth * 0.8;
+  const { left, right } = signatureBlocks(report);
+  const columns: [SignatureLine[], number][] = [[right, MARGIN_X + contentWidth * 0.8]];
+  if (left) columns.push([left, MARGIN_X + contentWidth * 0.2]);
 
   doc.setTextColor(0, 0, 0);
-  doc.setFont('times', 'normal');
   doc.setFontSize(10.5);
-  doc.text(HEADMASTER_SIGNER.title, leftX, top, { align: 'center' });
-  doc.text(signatureDate(), rightX, top, { align: 'center' });
-  doc.text(HEADMASTER_SIGNER.role, leftX, top + 14, { align: 'center' });
-  doc.text(signerRole, rightX, top + 14, { align: 'center' });
-
-  const nameY = top + 74;
-  doc.setFont('times', 'bold');
-  doc.text(HEADMASTER_SIGNER.name, leftX, nameY, { align: 'center' });
-  const nameWidth = doc.getTextWidth(HEADMASTER_SIGNER.name);
-  doc.setLineWidth(0.6);
-  doc.line(leftX - nameWidth / 2, nameY + 2, leftX + nameWidth / 2, nameY + 2);
-  doc.text(SIGNATURE_DOTS, rightX, nameY, { align: 'center' });
-
+  const lineY = [top, top + 14, top + 74, top + 88];
+  for (const [lines, x] of columns) {
+    lines.forEach((line, index) => {
+      doc.setFont('times', line.bold ? 'bold' : 'normal');
+      doc.text(line.text, x, lineY[index], { align: 'center' });
+      if (line.underline) {
+        const width = doc.getTextWidth(line.text);
+        doc.setLineWidth(0.6);
+        doc.line(x - width / 2, lineY[index] + 2, x + width / 2, lineY[index] + 2);
+      }
+    });
+  }
   doc.setFont('times', 'normal');
-  doc.text(NIP_DOTS, leftX, nameY + 14, { align: 'center' });
-  doc.text(NIP_NIK_DOTS, rightX, nameY + 14, { align: 'center' });
 }
 
 export async function exportAdminReportToPdf(report: AdminReport): Promise<void> {
@@ -144,7 +142,7 @@ export async function exportAdminReportToPdf(report: AdminReport): Promise<void>
     drawLetterhead(doc, logoLeft, logoRight);
     signatureTop = TABLE_TOP_NEXT_PAGES + 20;
   }
-  drawSignature(doc, signatureTop, report.signerRole);
+  drawSignature(doc, signatureTop, report);
 
   const pageCount = doc.getNumberOfPages();
   for (let page = 1; page <= pageCount; page += 1) {

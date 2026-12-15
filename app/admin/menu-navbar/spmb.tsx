@@ -271,7 +271,6 @@ export default function AdminSpmbPage() {
         title: 'Laporan Data Pendaftar SPMB',
         fileName: `pendaftar-spmb-${new Date().toISOString().slice(0, 10)}`,
         period: `Periode: Keseluruhan Data / ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
-        signerRole: 'Ketua Panitia SPMB',
         columns: [
           { header: 'No.', width: 7, align: 'center' },
           { header: 'Tgl Daftar', width: 15, align: 'center' },

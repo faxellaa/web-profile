@@ -21,8 +21,11 @@ export type AdminReport = {
   columns: AdminReportColumn[];
   rows: AdminReportCell[][];
   period: string;
-  /** Jabatan penanda tangan di kanan, misalnya "Ketua Panitia SPMB". */
-  signerRole: string;
+  /**
+   * Jabatan penanda tangan kedua di kanan, misalnya "Petugas Tata Usaha".
+   * Kosongkan bila laporan cukup ditandatangani Kepala Sekolah saja.
+   */
+  signerRole?: string;
 };
 
 export const LETTERHEAD_LINES = [
@@ -44,6 +47,26 @@ export const HEADMASTER_SIGNER = { title: 'Mengetahui,', role: 'Kepala Sekolah',
 export const SIGNATURE_DOTS = '....................................................';
 export const NIP_DOTS = 'NIP. ........................................';
 export const NIP_NIK_DOTS = 'NIP/NIK. ................................';
+
+export type SignatureLine = { text: string; bold?: boolean; underline?: boolean };
+
+/**
+ * Isi blok tanda tangan. Baris ke-3 (indeks 2) adalah nama/garis tanda tangan.
+ * Tanpa signerRole, hanya Kepala Sekolah di kanan bersama tempat dan tanggal.
+ */
+export function signatureBlocks(report: Pick<AdminReport, 'signerRole'>): { left: SignatureLine[] | null; right: SignatureLine[] } {
+  const headmasterName = { text: HEADMASTER_SIGNER.name, bold: true, underline: true };
+  if (!report.signerRole) {
+    return {
+      left: null,
+      right: [{ text: signatureDate() }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: NIP_DOTS }],
+    };
+  }
+  return {
+    left: [{ text: HEADMASTER_SIGNER.title }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: NIP_DOTS }],
+    right: [{ text: signatureDate() }, { text: report.signerRole }, { text: SIGNATURE_DOTS, bold: true }, { text: NIP_NIK_DOTS }],
+  };
+}
 
 export function signatureDate(date = new Date()): string {
   return `${SIGNATURE_CITY}, ${date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
