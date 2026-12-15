@@ -73,9 +73,6 @@ export default function PhotoGallery({ photos }: { photos: string[] }) {
           {t('Foto tambahan belum dapat dimuat. Foto bawaan tetap ditampilkan.', 'Additional photos could not be loaded. Existing photos are still displayed.')}
         </p>
       )}
-      <p className="mx-auto mb-8 w-fit border border-white/70 bg-white/45 px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-600 backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-        {allPhotos.length} {t('Foto Kegiatan Sekolah', 'School Photos')}
-      </p>
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {allPhotos.slice(0, visibleCount).map((photo, index) => {
           const caption = lang === 'en'
@@ -84,7 +81,7 @@ export default function PhotoGallery({ photos }: { photos: string[] }) {
 
           return (
               <li key={photo.src}>
-                <figure className="group overflow-hidden border border-white/70 bg-white/45 shadow-[0_12px_36px_-26px_rgba(15,23,42,0.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.04]">
+                <figure className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
                   <div className="aspect-[4/3] overflow-hidden bg-slate-200 dark:bg-slate-900">
                     <img
                       src={photo.src}
