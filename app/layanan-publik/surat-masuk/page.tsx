@@ -82,11 +82,11 @@ export default function SuratMasukPage() {
         <IncomingMailForm onSuccess={handleSuccess} />
       </FormModal>
       {successMessage && (
-        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-[60] flex justify-center px-4 sm:top-24">
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-auto flex items-center gap-3 rounded-full border border-slate-200 bg-white/95 py-2.5 pl-4 pr-2 text-sm font-semibold text-slate-900 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95 dark:text-white"
+            className="toast-drop pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-slate-200 bg-white/95 py-2.5 pl-4 pr-2 text-sm font-semibold text-slate-900 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95 dark:text-white"
           >
             <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>{t('Surat berhasil dikirim', 'Letter submitted successfully')}</span>
