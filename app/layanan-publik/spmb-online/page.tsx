@@ -55,7 +55,7 @@ export default function SpmbOnlinePage() {
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(true)}
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/70 bg-white px-6 py-3 text-center text-xs font-bold uppercase tracking-[0.14em] text-slate-950 shadow-sm transition-colors hover:bg-slate-100 dark:border-white/15 dark:bg-white dark:text-slate-950 dark:hover:bg-sky-100 sm:px-8 sm:text-sm"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-950 px-6 py-3 text-center text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-slate-700 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200 sm:px-8 sm:text-sm"
                 >
                   {t('Isi Formulir SPMB', 'Start Admission Form')}
                 </button>

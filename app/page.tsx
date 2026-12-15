@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useEffect } from 'react';
-import { ChevronRight, FileText, UserRoundPlus } from 'lucide-react';
+import { CalendarDays, ChevronRight, Eye, FileText, UserRoundPlus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
@@ -77,8 +77,8 @@ const getLastSevenDays = (locale: string) => {
   const today = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
   const labelFormatter = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'id-ID', {
     timeZone: 'UTC',
+    weekday: 'short',
     day: 'numeric',
-    month: 'short',
   });
 
   return Array.from({ length: 7 }, (_, index) => {
@@ -98,6 +98,8 @@ Thank you for your visit, and let us write achievements together for the bright 
 
 const glass =
   'border border-white/70 bg-white/45 shadow-[0_12px_36px_-26px_rgba(15,23,42,0.45)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/[0.04]';
+const statCard =
+  'flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm transition-colors hover:border-blue-200 dark:border-white/10 dark:bg-white/5 dark:hover:border-sky-400/30';
 const glassHover =
   'transition-colors duration-300 hover:bg-white/70 dark:hover:bg-white/[0.09]';
 
@@ -657,51 +659,62 @@ export default function HomePage() {
 
         {hasVisitorData ? (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {[
-                { label: t('Total Pengunjung Unik','Total Unique Visitors'), value: visitorStats.total, note: t('Browser/perangkat unik sejak tracking aktif','Unique browsers/devices since tracking began') },
-                { label: t('Pengunjung Unik 7 Hari','Unique Visitors in 7 Days'), value: weeklyTotal, note: t('Browser/perangkat unik dalam 7 hari terakhir','Unique browsers/devices in the last 7 days') },
-                { label: t('Pengunjung Unik Hari Ini','Unique Visitors Today'), value: visitorStats.today, note: t('Satu browser/perangkat dihitung sekali hari ini','Each browser/device is counted once today') },
+                { icon: Users, label: t('Total pengunjung', 'Total visitors'), value: visitorStats.total, note: t('Sejak website aktif', 'Since the website went live') },
+                { icon: CalendarDays, label: t('7 hari terakhir', 'Last 7 days'), value: weeklyTotal, note: t('Pengunjung unik minggu ini', 'Unique visitors this week') },
+                { icon: Eye, label: t('Hari ini', 'Today'), value: visitorStats.today, note: t('Pengunjung unik hari ini', 'Unique visitors today') },
               ].map((stat) => (
-                <div key={stat.label} className={`p-6 ${glass} ${glassHover}`}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">{stat.label}</p>
-                  <p className="mt-3 text-4xl font-black text-slate-950 dark:text-white sm:text-5xl">{stat.value.toLocaleString('id-ID')}</p>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{stat.note}</p>
+                <div key={stat.label} className={statCard}>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-sky-400/10 dark:text-sky-300">
+                    <stat.icon aria-hidden="true" className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{stat.label}</p>
+                    <p className="mt-0.5 text-3xl font-black text-blue-950 dark:text-white">{stat.value.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US')}</p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{stat.note}</p>
+                  </div>
                 </div>
               ))}
             </div>
 
             {hasWeeklyVisitorData ? (
-              <div className={`p-6 sm:p-8 ${glass}`}>
-                <div className="mb-6 flex items-center justify-between">
-                  <h3 className="text-sm font-black text-slate-950 dark:text-white">{t('Tren Pengunjung Unik 7 Hari Terakhir', 'Unique Visitors — Last 7 Days')}</h3>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('7 hari terakhir', 'Last 7 days')}</span>
+              <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-7">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-black text-blue-950 dark:text-white">{t('Pengunjung 7 Hari Terakhir', 'Visitors in the Last 7 Days')}</h3>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Jumlah pengunjung unik website per hari.', 'Unique website visitors per day.')}</p>
+                  </div>
                 </div>
-                <div className="grid grid-cols-7 gap-2 text-center">
-                  {weeklyTrend.map((item) => {
-                    const heightPercent = (item.count / maxWeeklyCount) * 100;
+                <div className="mt-6 grid h-48 grid-cols-7 items-end gap-2 sm:gap-4" role="img" aria-label={t('Grafik pengunjung 7 hari terakhir', 'Visitor chart for the last 7 days')}>
+                  {weeklyTrend.map((item, index) => {
+                    const isToday = index === weeklyTrend.length - 1;
+                    const heightPercent = Math.max(4, (item.count / maxWeeklyCount) * 100);
                     return (
-                      <div key={item.date} className="flex h-32 min-w-0 flex-col items-center justify-end">
-                        <span className="mb-1 text-[10px] font-bold text-slate-600 dark:text-slate-300">{item.count.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US')}</span>
-                        <div className="relative flex h-20 w-full max-w-10 items-end overflow-hidden bg-slate-300/40 dark:bg-white/10">
-                          <div className="w-full bg-linear-to-t from-slate-800 to-slate-500 transition-all duration-700 dark:from-sky-400 dark:to-indigo-300" style={{ height: `${Math.max(4, heightPercent)}%` }} />
+                      <div key={item.date} className="flex h-full min-w-0 flex-col items-center justify-end gap-1.5" title={`${item.label}: ${item.count}`}>
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{item.count.toLocaleString(lang === 'id' ? 'id-ID' : 'en-US')}</span>
+                        <div className="flex w-full flex-1 items-end">
+                          <div
+                            className={`w-full rounded-t-md transition-[height] duration-700 ${isToday ? 'bg-blue-600 dark:bg-sky-400' : 'bg-blue-200 dark:bg-sky-400/35'}`}
+                            style={{ height: `${heightPercent}%` }}
+                          />
                         </div>
-                        <span className="mt-2 text-[10px] font-medium text-slate-500 dark:text-slate-400">{item.label}</span>
+                        <span className={`text-[11px] ${isToday ? 'font-bold text-blue-700 dark:text-sky-300' : 'text-slate-500 dark:text-slate-400'}`}>{item.label}</span>
                       </div>
                     );
                   })}
                 </div>
-                <p className="mt-5 text-[11px] text-slate-500 dark:text-slate-400">{t('Satu browser/perangkat dihitung maksimal sekali per hari. Satu orang dapat tercatat lebih dari sekali jika memakai beberapa perangkat.', 'Each browser/device counts at most once per day. One person may be counted more than once when using multiple devices.')}</p>
+                <p className="mt-5 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{t('Satu browser/perangkat dihitung maksimal sekali per hari.', 'Each browser/device counts at most once per day.')}</p>
               </div>
             ) : (
-              <p role="status" className={`p-6 text-sm text-slate-500 dark:text-slate-400 ${glass}`}>
+              <p role="status" className="rounded-2xl border border-slate-200/80 bg-white/80 p-6 text-sm text-slate-500 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                 {t('Tren pengunjung mingguan belum tersedia saat ini.', 'The weekly visitor trend is temporarily unavailable.')}
               </p>
             )}
           </div>
         ) : (
-          <p className={`p-8 text-sm leading-6 text-slate-500 dark:text-slate-400 ${glass}`}>
-            Data kunjungan belum tersedia. Statistik akan muncul setelah pencatatan Supabase diaktifkan.
+          <p className="rounded-2xl border border-slate-200/80 bg-white/80 p-8 text-sm leading-6 text-slate-500 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+            {t('Data kunjungan belum tersedia. Statistik akan muncul setelah pencatatan Supabase diaktifkan.', 'Visit data is not available yet. Statistics will appear once Supabase tracking is enabled.')}
           </p>
         )}
       </section>

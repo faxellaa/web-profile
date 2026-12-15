@@ -45,7 +45,7 @@ export const LOGO_RIGHT_RATIO = 400 / 382;
 export const SIGNATURE_CITY = 'Kembaran';
 export const HEADMASTER_SIGNER = { title: 'Mengetahui,', role: 'Kepala Sekolah', name: HEADMASTER_NAME };
 export const SIGNATURE_DOTS = '....................................................';
-export const NIP_DOTS = 'NIP. ........................................';
+export const HEADMASTER_NBM = 'NBM. 1.471.889';
 export const NIP_NIK_DOTS = 'NIP/NIK. ................................';
 
 export type SignatureLine = { text: string; bold?: boolean; underline?: boolean };
@@ -59,11 +59,11 @@ export function signatureBlocks(report: Pick<AdminReport, 'signerRole'>): { left
   if (!report.signerRole) {
     return {
       left: null,
-      right: [{ text: signatureDate() }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: NIP_DOTS }],
+      right: [{ text: signatureDate() }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: HEADMASTER_NBM }],
     };
   }
   return {
-    left: [{ text: HEADMASTER_SIGNER.title }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: NIP_DOTS }],
+    left: [{ text: HEADMASTER_SIGNER.title }, { text: HEADMASTER_SIGNER.role }, headmasterName, { text: HEADMASTER_NBM }],
     right: [{ text: signatureDate() }, { text: report.signerRole }, { text: SIGNATURE_DOTS, bold: true }, { text: NIP_NIK_DOTS }],
   };
 }
