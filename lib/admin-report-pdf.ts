@@ -66,6 +66,26 @@ function drawSignature(doc: jsPDF, top: number, report: AdminReport): void {
   doc.setFont('times', 'normal');
 }
 
+const LINK_COLOR: [number, number, number] = [29, 78, 216];
+
+/** Garis bawah untuk teks tautan, mengikuti posisi tiap baris yang digambar autoTable. */
+function underlineCellText(doc: jsPDF, data: CellHookData): void {
+  const lines = Array.isArray(data.cell.text) ? data.cell.text : [String(data.cell.text)];
+  const fontSize = data.cell.styles.fontSize;
+  const lineHeight = (fontSize * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
+  const { y } = data.cell.getTextPos();
+  doc.setDrawColor(...LINK_COLOR);
+  doc.setLineWidth(0.4);
+  lines.forEach((line, index) => {
+    if (!line) return;
+    const x = data.cell.x + data.cell.padding('left');
+    const width = (doc.getStringUnitWidth(line) * fontSize) / doc.internal.scaleFactor;
+    const baseline = y + (index - 1) * lineHeight + (fontSize / doc.internal.scaleFactor) * 1.02;
+    doc.line(x, baseline, x + width, baseline);
+  });
+  doc.setDrawColor(0, 0, 0);
+}
+
 export async function exportAdminReportToPdf(report: AdminReport): Promise<void> {
   const [{ jsPDF }, { autoTable }, logoLeft, logoRight] = await Promise.all([
     import('jspdf'),
@@ -125,11 +145,19 @@ export async function exportAdminReportToPdf(report: AdminReport): Promise<void>
     willDrawPage: (data) => {
       if (data.pageNumber > 1) drawLetterhead(doc, logoLeft, logoRight);
     },
+    didParseCell: (data: CellHookData) => {
+      if (data.section !== 'body') return;
+      const value = report.rows[data.row.index]?.[data.column.index];
+      if (typeof value !== 'string' && value?.hyperlink) {
+        data.cell.styles.textColor = LINK_COLOR;
+      }
+    },
     didDrawCell: (data: CellHookData) => {
       if (data.section !== 'body') return;
       const value = report.rows[data.row.index]?.[data.column.index];
       if (typeof value !== 'string' && value?.hyperlink) {
         doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: value.hyperlink });
+        underlineCellText(doc, data);
       }
     },
   });

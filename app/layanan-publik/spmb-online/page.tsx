@@ -18,7 +18,7 @@ export default function SpmbOnlinePage() {
 
   useEffect(() => {
     if (!showSuccess) return;
-    const timer = window.setTimeout(() => setShowSuccess(false), 8000);
+    const timer = window.setTimeout(() => setShowSuccess(false), 4000);
     return () => window.clearTimeout(timer);
   }, [showSuccess]);
 
@@ -87,29 +87,19 @@ export default function SpmbOnlinePage() {
       </FormModal>
 
       {showSuccess && (
-        <div
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-5"
-        >
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-auto relative w-full max-w-lg rounded-2xl border border-emerald-200 bg-white p-6 text-center text-emerald-950 shadow-2xl dark:border-emerald-400/30 dark:bg-slate-900 dark:text-emerald-100 sm:p-8"
+            className="pointer-events-auto flex items-center gap-3 rounded-full border border-slate-200 bg-white/95 py-2.5 pl-4 pr-2 text-sm font-semibold text-slate-900 shadow-lg backdrop-blur dark:border-white/10 dark:bg-slate-900/95 dark:text-white"
           >
-            <CheckCircle2 aria-hidden="true" className="mx-auto h-8 w-8 text-emerald-600 dark:text-emerald-300" />
-            <div className="mt-3">
-              <p className="text-lg font-bold">{t('Pendaftaran berhasil dikirim!', 'Registration submitted successfully!')}</p>
-              <p className="mx-auto mt-2 max-w-lg text-sm leading-6">
-                {t(
-                  'Data dan berkas pendaftaran sudah diterima oleh sekolah. Panitia SPMB akan memeriksa dan menghubungi melalui WhatsApp.',
-                  'Your registration data and documents have been received. The SPMB committee will review them and contact you via WhatsApp.',
-                )}
-              </p>
-            </div>
+            <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{t('Pendaftaran berhasil dikirim', 'Registration submitted successfully')}</span>
             <button
               type="button"
               onClick={() => setShowSuccess(false)}
               aria-label={t('Tutup notifikasi', 'Dismiss notification')}
-              className="absolute right-3 top-3 rounded-lg p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+              className="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
