@@ -308,7 +308,6 @@ export default function AdminSuratMasukPage() {
         title: 'Laporan Data Surat Masuk',
         fileName: `surat-masuk-${new Date().toISOString().slice(0, 10)}`,
         period: `Periode: Keseluruhan Data / ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
-        signerRole: 'Petugas Tata Usaha',
         columns: [
           { header: 'No.', width: 7, align: 'center' },
           { header: 'Tgl Diterima', width: 15, align: 'center' },
