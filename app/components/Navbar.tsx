@@ -227,31 +227,9 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  setAcademicMenuOpen(false);
-                  setPublicServicesMenuOpen(false);
-                  setGalleryMenuOpen(false);
-                  setInformationMenuOpen((open) => !open);
-                }}
-                aria-expanded={informationMenuOpen}
-                aria-controls="information-submenu-desktop"
-                className={`flex items-center gap-1 rounded-full px-3 py-2 whitespace-nowrap transition-colors ${isInformationActive ? 'bg-blue-50 text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-slate-800 dark:hover:text-sky-400'}`}
-              >
-                {t('Informasi', 'Information')}
-                <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${informationMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {informationMenuOpen && (
-                <div id="information-submenu-desktop" className="nav-dropdown absolute right-0 top-full z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 text-slate-700 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/95 dark:text-slate-200">
-                  <Link href="/kontak" onClick={closeMobileMenu} aria-current={pathname === '/kontak' ? 'page' : undefined} className={`block px-3 py-2.5 text-left transition-colors ${isInformationActive ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-slate-800 dark:hover:text-sky-400'}`}>
-                    {t('Kontak', 'Contact')}
-                  </Link>
-                </div>
-              )}
-            </div>
+            <Link href="/kontak" onClick={closeMobileMenu} aria-current={isInformationActive ? 'page' : undefined} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-2 transition-colors ${isInformationActive ? 'bg-blue-50 text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-slate-800 dark:hover:text-sky-400'}`}>
+              {t('Kontak', 'Contact')}
+            </Link>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -389,31 +367,9 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  setAcademicMenuOpen(false);
-                  setPublicServicesMenuOpen(false);
-                  setGalleryMenuOpen(false);
-                  setInformationMenuOpen((open) => !open);
-                }}
-                aria-expanded={informationMenuOpen}
-                aria-controls="information-submenu-mobile"
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-colors ${isInformationActive ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 dark:hover:bg-slate-800'}`}
-              >
-                {t('Informasi', 'Information')}
-                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${informationMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {informationMenuOpen && (
-                <div id="information-submenu-mobile" className="ml-3 mt-1 flex flex-col gap-1 border-l border-slate-200 pl-3 dark:border-white/10">
-                  <Link href="/kontak" onClick={closeMobileMenu} aria-current={isInformationActive ? 'page' : undefined} className={`rounded-lg px-3 py-2 transition-colors ${isInformationActive ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 dark:hover:bg-slate-800'}`}>
-                    {t('Kontak', 'Contact')}
-                  </Link>
-                </div>
-              )}
-            </div>
+            <Link href="/kontak" onClick={closeMobileMenu} aria-current={isInformationActive ? 'page' : undefined} className={`rounded-xl px-3 py-2 transition-colors ${isInformationActive ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 dark:hover:bg-slate-800'}`}>
+              {t('Kontak', 'Contact')}
+            </Link>
           </div>
         )}
       </nav>

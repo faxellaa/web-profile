@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, MessageCircle } from 'lucide-react';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 
@@ -9,7 +8,6 @@ const fieldClassName =
   'min-h-12 w-full rounded-xl border border-slate-300/80 bg-white/80 px-4 py-3 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/15 dark:bg-slate-950/50 dark:text-white dark:placeholder:text-slate-500 sm:text-sm';
 const REQUEST_TIMEOUT_MS = 150_000;
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const SCHOOL_WHATSAPP_NUMBER = '6285147777650';
 const ALLOWED_FILE_TYPES = new Set([
   'application/pdf',
   'application/msword',
@@ -66,20 +64,20 @@ async function readApiResponse(response: Response): Promise<ApiResponse> {
   return result;
 }
 
-export default function SpmbRegistrationForm() {
+type SpmbRegistrationFormProps = {
+  onSuccess?: () => void;
+};
+
+export default function SpmbRegistrationForm({ onSuccess }: SpmbRegistrationFormProps) {
   const { t } = useLang();
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [whatsappUrl, setWhatsappUrl] = useState('');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     setSubmitting(true);
     setMessage('');
-    setIsSuccess(false);
-    setWhatsappUrl('');
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -149,15 +147,8 @@ export default function SpmbRegistrationForm() {
         throw new Error(result.error || t('Pendaftaran belum berhasil dikirim.', 'The registration could not be submitted.'));
       }
 
-      const submittedName = formData.get('fullName');
-      const applicantName = typeof submittedName === 'string' ? submittedName.trim() : '';
-      const whatsappMessage = t(
-        `Assalamu’alaikum, saya orang tua/wali dari ${applicantName}. Saya sudah mengirim pendaftaran SPMB SMP Muhammadiyah Kembaran. Mohon konfirmasi bahwa pendaftaran kami sudah diterima. Terima kasih.`,
-        `Hello, I am the parent/guardian of ${applicantName}. I have submitted an SPMB application to SMP Muhammadiyah Kembaran. Please confirm that you have received our application. Thank you.`,
-      );
       form.reset();
-      setWhatsappUrl(`https://wa.me/${SCHOOL_WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`);
-      setIsSuccess(true);
+      onSuccess?.();
     } catch (error) {
       console.error('Failed to submit SPMB application:', error);
       const timedOut = error instanceof Error && error.name === 'AbortError';
@@ -189,30 +180,7 @@ export default function SpmbRegistrationForm() {
         </p>
       </header>
 
-      {isSuccess ? (
-        <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center dark:border-emerald-400/20 dark:bg-emerald-400/10 sm:p-10">
-          <CheckCircle2 aria-hidden="true" className="mx-auto h-14 w-14 text-emerald-600 dark:text-emerald-300" />
-          <h3 className="mt-4 text-2xl font-black text-emerald-900 dark:text-emerald-100">
-            {t('Pendaftaran berhasil dikirim!', 'Registration submitted successfully!')}
-          </h3>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-emerald-800 dark:text-emerald-200">
-            {t('Data dan berkas sudah tersimpan. Kamu bisa mengirim konfirmasi ke WhatsApp pusat bantuan sekolah melalui tombol berikut.', 'Your information and documents have been saved. You can confirm your submission with the school via WhatsApp using the button below.')}
-          </p>
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mx-auto mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            <MessageCircle aria-hidden="true" className="h-5 w-5" />
-            {t('Konfirmasi pendaftaran via WhatsApp sekolah', 'Confirm registration via school WhatsApp')}
-          </a>
-          <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-200">
-            {t('Pesan sudah disiapkan otomatis. Periksa lalu tekan Kirim di WhatsApp.', 'The message is prefilled. Review it, then tap Send in WhatsApp.')}
-          </p>
-        </div>
-      ) : (
-        <>
+      <>
           {message && (
             <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-200">
               {message}
@@ -376,8 +344,7 @@ export default function SpmbRegistrationForm() {
           </button>
         </div>
       </form>
-        </>
-      )}
+      </>
     </section>
   );
 }

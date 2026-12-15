@@ -26,8 +26,6 @@ const FEATURED_VIDEOS: VideoItem[] = [
   { id: 'qMp9bcRC3Gc', title: 'Apel Pagi di SMP MUHAMMADIYAH KEMBARAN oleh Kapolsek Kembaran', title_en: 'Morning assembly at SMP Muhammadiyah Kembaran with the Kembaran Police Chief', media_url: 'https://youtu.be/qMp9bcRC3Gc' },
 ];
 
-const YOUTUBE_VIDEOS_URL = 'https://www.youtube.com/@smpmuhkembaran/videos';
-
 export default function VideoGallery() {
   const { lang, t } = useLang();
   const [videos, setVideos] = useState<VideoItem[]>(FEATURED_VIDEOS);
@@ -79,8 +77,14 @@ export default function VideoGallery() {
         </p>
       )}
 
+      {playableVideos.length === 0 && !loadError && (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {t('Belum ada video yang ditampilkan.', 'No videos to show yet.')}
+        </p>
+      )}
+
       {playableVideos.length > 0 && (
-        <div className="mb-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {playableVideos.map((video) => (
             <article key={video.videoId} className="min-w-0 overflow-hidden rounded-2xl border border-white/70 bg-white/70 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
               <a
@@ -109,26 +113,6 @@ export default function VideoGallery() {
         </div>
       )}
 
-      <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-        <p className="text-sm leading-7 text-slate-600 dark:text-slate-300">
-          {t(
-            playableVideos.length
-              ? 'Lihat video lainnya melalui kanal YouTube resmi SMP Muhammadiyah Kembaran.'
-              : 'Video dapat ditonton melalui kanal YouTube resmi SMP Muhammadiyah Kembaran.',
-            playableVideos.length
-              ? 'Find more videos on the official SMP Muhammadiyah Kembaran YouTube channel.'
-              : 'Watch videos on the official SMP Muhammadiyah Kembaran YouTube channel.',
-          )}
-        </p>
-        <a
-          href={YOUTUBE_VIDEOS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-6 py-3 text-xs font-bold uppercase tracking-[0.15em] text-white transition-colors hover:bg-sky-700 dark:bg-white dark:text-slate-950 dark:hover:bg-sky-200"
-        >
-          {t('Buka Kanal YouTube', 'Open YouTube Channel')}
-        </a>
-      </div>
     </>
   );
 }
