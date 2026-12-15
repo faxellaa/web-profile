@@ -10,6 +10,7 @@ import AdminVisitorChart from '../components/AdminVisitorChart';
 
 type Activity = { id: string; action: 'insert' | 'update' | 'delete'; entity_type: string; entity_title: string; actor_id: string | null; created_at: string };
 
+const ACTIVITY_RETENTION_DAYS = 7;
 const ACTIVITY_PAGE_SIZE = 5;
 
 export default function AdminDashboard() {
@@ -29,6 +30,7 @@ export default function AdminDashboard() {
       const { data: activityData, count, error } = await supabase
         .from('admin_activity_log')
         .select('id,action,entity_type,entity_title,actor_id,created_at', { count: 'exact' })
+        .gte('created_at', new Date(Date.now() - ACTIVITY_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString())
         .order('created_at', { ascending: false })
         .range(activityPage * ACTIVITY_PAGE_SIZE, (activityPage + 1) * ACTIVITY_PAGE_SIZE - 1);
       if (!active) return;
@@ -79,7 +81,7 @@ export default function AdminDashboard() {
 
         <section>
           <div className="rounded-2xl border border-slate-200/80 bg-white/80 p-5 shadow-sm dark:border-white/10 dark:bg-white/5 sm:p-7">
-            <div className="border-b border-slate-200/70 pb-4 dark:border-white/10"><p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">{t('Data terbaru', 'Latest data')}</p><h2 className="mt-1 text-lg font-black text-blue-950 dark:text-white">{t('Aktivitas Terbaru', 'Recent Activity')}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Kiriman pengunjung dan perubahan data oleh admin.', 'Visitor submissions and changes made by an admin.')}</p></div>
+            <div className="border-b border-slate-200/70 pb-4 dark:border-white/10"><p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-sky-400">{t('Data terbaru', 'Latest data')}</p><h2 className="mt-1 text-lg font-black text-blue-950 dark:text-white">{t('Aktivitas Terbaru', 'Recent Activity')}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('Kiriman pengunjung dan perubahan data oleh admin dalam 7 hari terakhir.', 'Visitor submissions and admin changes from the last 7 days.')}</p></div>
             <div className="divide-y divide-slate-200/70 dark:divide-white/10">
               {activities.map((activity) => {
                 // Kiriman dari pengunjung (SPMB / surat masuk) tercatat tanpa admin.
