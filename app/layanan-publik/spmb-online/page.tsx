@@ -6,8 +6,9 @@ import FormModal from '@/app/components/FormModal';
 import SpmbRegistrationForm from '@/app/components/SpmbRegistrationForm';
 import { useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
+import { formatSpmbPeriod } from '@/lib/spmb-period';
 
-type SpmbSettings = { is_open: boolean; period_label: string };
+type SpmbSettings = { is_open: boolean; period_label: string; start_date?: string | null; end_date?: string | null };
 
 export default function SpmbOnlinePage() {
   const { t } = useLang();
@@ -18,7 +19,7 @@ export default function SpmbOnlinePage() {
 
   useEffect(() => {
     let active = true;
-    supabase.from('spmb_settings').select('is_open, period_label').eq('id', 1).maybeSingle().then(({ data }) => {
+    supabase.from('spmb_settings').select('*').eq('id', 1).maybeSingle().then(({ data }) => {
       if (active) setSettings(data ?? { is_open: false, period_label: 'Juni – Juli' });
     });
     return () => { active = false; };
@@ -68,8 +69,8 @@ export default function SpmbOnlinePage() {
                 {settings !== null && !isOpen ? (
                   <p role="status" className="max-w-xl border border-white/70 bg-white/60 px-4 py-3 text-sm leading-6 text-slate-700 backdrop-blur dark:border-white/15 dark:bg-white/10 dark:text-slate-200">
                     {t(
-                      `Pendaftaran murid baru belum dibuka. Formulir SPMB dapat diisi pada bulan ${settings.period_label}.`,
-                      `New student registration is not open yet. The SPMB form will be available in ${settings.period_label}.`,
+                      `Pendaftaran murid baru belum dibuka. Formulir SPMB dapat diisi pada ${formatSpmbPeriod(settings, 'id')}.`,
+                      `New student registration is not open yet. The SPMB form will be available from ${formatSpmbPeriod(settings, 'en')}.`,
                     )}
                   </p>
                 ) : (
