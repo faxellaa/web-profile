@@ -16,7 +16,7 @@ export default function SpmbStatusCard() {
     let active = true;
     supabase.from('spmb_settings').select('is_open, period_label').eq('id', 1).maybeSingle().then(({ data, error }) => {
       if (!active) return;
-      if (error) setMessage(t('Status pendaftaran gagal dimuat.', 'Registration status could not be loaded.'));
+      if (error) setMessage(`${t('Status pendaftaran gagal dimuat', 'Registration status could not be loaded')}: ${error.message}`);
       if (data) {
         setIsOpen(data.is_open);
         setPeriod(data.period_label);
@@ -30,13 +30,14 @@ export default function SpmbStatusCard() {
     const label = period.trim() || 'Juni – Juli';
     setSaving(true);
     setMessage('');
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('spmb_settings')
       .update({ is_open: nextOpen, period_label: label, updated_at: new Date().toISOString() })
-      .eq('id', 1);
+      .eq('id', 1)
+      .select('id');
     setSaving(false);
-    if (error) {
-      setMessage(t('Status pendaftaran gagal disimpan.', 'Registration status could not be saved.'));
+    if (error || !data?.length) {
+      setMessage(`${t('Status pendaftaran gagal disimpan', 'Registration status could not be saved')}: ${error?.message ?? t('akun ini tidak punya izin admin.', 'this account has no admin permission.')}`);
       return;
     }
     setIsOpen(nextOpen);
