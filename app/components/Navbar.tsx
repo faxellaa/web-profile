@@ -138,7 +138,7 @@ export default function Navbar() {
                     {t('Sarana & Prasarana', 'Facilities')}
                   </Link>
                   <Link href="/guru" onClick={closeMobileMenu} aria-current={pathname.startsWith('/guru') ? 'page' : undefined} className={`block px-3 py-2.5 text-left transition-colors ${pathname.startsWith('/guru') ? 'bg-blue-50 font-semibold text-blue-700 dark:bg-slate-800 dark:text-sky-400' : 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-slate-800 dark:hover:text-sky-400'}`}>
-                    {t('Tenaga Kerja', 'Staff')}
+                    {t('Guru dan Staf', 'Teachers & Staff')}
                   </Link>
                 </div>
               )}
@@ -278,7 +278,7 @@ export default function Navbar() {
                     {t('Sarana & Prasarana', 'Facilities')}
                   </Link>
                   <Link href="/guru" onClick={closeMobileMenu} aria-current={pathname.startsWith('/guru') ? 'page' : undefined} className="rounded-lg px-3 py-2 transition-colors hover:bg-blue-50 dark:hover:bg-slate-800">
-                    {t('Tenaga Kerja', 'Staff')}
+                    {t('Guru dan Staf', 'Teachers & Staff')}
                   </Link>
                 </div>
               )}

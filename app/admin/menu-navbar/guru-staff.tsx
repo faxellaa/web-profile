@@ -43,7 +43,7 @@ export default function GuruStaffPage() {
     ]);
     if (teacherResult.error) {
       console.error('Failed to load school staff:', teacherResult.error);
-      setMessage(t('Data tenaga kerja gagal dimuat.', 'School staff data could not be loaded.'));
+      setMessage(t('Data guru dan staf gagal dimuat.', 'School staff data could not be loaded.'));
     } else if (teacherResult.data) {
       setTeachers(teacherResult.data);
     }
@@ -106,13 +106,13 @@ export default function GuruStaffPage() {
       setEditing(null);
       await load();
       setMessage(cleanupSucceeded
-        ? t('Data tenaga kerja berhasil disimpan.', 'School staff data saved successfully.')
-        : `${t('Data tenaga kerja berhasil disimpan.', 'School staff data saved successfully.')} ${t('Foto lama belum berhasil dihapus dari penyimpanan.', 'The old photo could not be deleted from storage.')}`);
+        ? t('Data guru dan staf berhasil disimpan.', 'School staff data saved successfully.')
+        : `${t('Data guru dan staf berhasil disimpan.', 'School staff data saved successfully.')} ${t('Foto lama belum berhasil dihapus dari penyimpanan.', 'The old photo could not be deleted from storage.')}`);
       setTeacherFormOpen(false);
     } catch (error) {
       console.error('Failed to save school staff:', error);
       if (uploadedPath) await deleteSchoolImage(uploadedPath);
-      setMessage(error instanceof Error ? error.message : t('Data tenaga kerja gagal disimpan.', 'School staff data could not be saved.'));
+      setMessage(error instanceof Error ? error.message : t('Data guru dan staf gagal disimpan.', 'School staff data could not be saved.'));
     } finally {
       setSaving(false);
     }
@@ -190,8 +190,8 @@ export default function GuruStaffPage() {
     const cleanupSucceeded = !photoPath || await deleteSchoolImage(photoPath);
     await load();
     setMessage(cleanupSucceeded
-      ? t('Data tenaga kerja berhasil dihapus.', 'School staff member deleted successfully.')
-      : `${t('Data tenaga kerja berhasil dihapus.', 'School staff member deleted successfully.')} ${t('File foto belum berhasil dihapus dari penyimpanan.', 'The photo file could not be deleted from storage.')}`);
+      ? t('Data guru dan staf berhasil dihapus.', 'School staff member deleted successfully.')
+      : `${t('Data guru dan staf berhasil dihapus.', 'School staff member deleted successfully.')} ${t('File foto belum berhasil dihapus dari penyimpanan.', 'The photo file could not be deleted from storage.')}`);
   };
 
   const openAddTeacher = () => {
@@ -212,7 +212,7 @@ export default function GuruStaffPage() {
     setTeacherFormOpen(true);
   };
 
-  if (loading) return <div className="admin-loading" role="status"><span>{t('Memuat data tenaga kerja...', 'Loading school staff data...')}</span></div>;
+  if (loading) return <div className="admin-loading" role="status"><span>{t('Memuat data guru dan staf...', 'Loading school staff data...')}</span></div>;
 
   return (
     <div className="min-h-screen bg-slate-50 p-3 text-slate-800 dark:bg-slate-950 dark:text-slate-100 sm:p-6">
@@ -220,14 +220,14 @@ export default function GuruStaffPage() {
         <AdminNavbar />
         <header className="flex flex-col items-start justify-between gap-4 border-b border-slate-200/70 pb-5 dark:border-white/10 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600 dark:text-sky-400">{t('Data Tenaga Kerja', 'School Staff Data')}</p>
-            <h1 className="mt-2 text-2xl font-black text-blue-950 dark:text-white sm:text-3xl">{t('Tenaga Kerja', 'School Staff')}</h1>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t('Kelola tenaga kerja dan informasi pimpinan sekolah.', 'Manage school staff and leadership information.')}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600 dark:text-sky-400">{t('Data Guru dan Staf', 'School Staff Data')}</p>
+            <h1 className="mt-2 text-2xl font-black text-blue-950 dark:text-white sm:text-3xl">{t('Guru dan Staf', 'School Staff')}</h1>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t('Kelola data guru, staf, dan informasi pimpinan sekolah.', 'Manage school staff and leadership information.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <AdminStatBox icon={Users} value={teachers.length} label={t('Total tenaga kerja', 'Total staff')} />
+            <AdminStatBox icon={Users} value={teachers.length} label={t('Total guru dan staf', 'Total staff')} />
             <button type="button" onClick={openAddTeacher} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-800">
-              {t('Tambah Tenaga Kerja', 'Add Staff Member')}
+              {t('Tambah Guru atau Staf', 'Add Staff Member')}
             </button>
           </div>
         </header>
@@ -268,11 +268,11 @@ export default function GuruStaffPage() {
                 </div>
               </article>
             ))}
-            {teachers.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{t('Belum ada data tenaga kerja.', 'No school staff data yet.')}</p>}
+            {teachers.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{t('Belum ada data guru dan staf.', 'No school staff data yet.')}</p>}
           </div>
         </section>
 
-        <AdminFormModal open={teacherFormOpen} title={editing ? t('Edit Data Tenaga Kerja', 'Edit Staff Data') : t('Tambah Tenaga Kerja', 'Add Staff Member')} onClose={() => setTeacherFormOpen(false)}>
+        <AdminFormModal open={teacherFormOpen} title={editing ? t('Edit Data Guru dan Staf', 'Edit Staff Data') : t('Tambah Guru atau Staf', 'Add Staff Member')} onClose={() => setTeacherFormOpen(false)}>
           <form onSubmit={saveTeacher} className="grid gap-4">
             <AdminFormAlert message={message} />
             <AdminFormTable>
@@ -303,7 +303,7 @@ export default function GuruStaffPage() {
             </AdminFormTable>
             <AdminFormActions
               saving={saving}
-              submitLabel={editing ? t('Simpan perubahan', 'Save changes') : t('Tambah tenaga kerja', 'Add staff member')}
+              submitLabel={editing ? t('Simpan perubahan', 'Save changes') : t('Tambah guru atau staf', 'Add staff member')}
               onCancel={() => setTeacherFormOpen(false)}
             />
           </form>

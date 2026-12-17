@@ -532,9 +532,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. TENAGA KERJA */}
+      {/* 4. GURU DAN STAF */}
       <section id="guru" data-reveal className="relative z-10 mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:pt-32">
-        <SectionHead label={t('Orang-Orang di Balik Sekolah','The People Behind the School')} title={t('Tenaga Kerja','Our Staff')} desc={t('Kenali pendidik yang mendampingi perjalanan belajar siswa.','Meet the educators who guide our students’ learning journey.')} />
+        <SectionHead label={t('Orang-Orang di Balik Sekolah','The People Behind the School')} title={t('Guru dan Staf','Teachers & Staff')} desc={t('Kenali pendidik yang mendampingi perjalanan belajar siswa.','Meet the educators who guide our students’ learning journey.')} />
         <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto scroll-smooth pb-4 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {displayTeachers.slice(0, 5).map((teacher, index) => (
             <Link href="/guru" key={teacher.id || teacher.name || index} className={`group relative w-48 shrink-0 snap-start overflow-hidden sm:w-56 ${glass} ${glassHover}`}>

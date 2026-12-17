@@ -15,7 +15,7 @@ const FILTERS: { key: Filter; label: string; en: string }[] = [
   { key: 'semua', label: 'Semua', en: 'All' },
   { key: 'kepala', label: 'Kepala Sekolah', en: 'Headmaster' },
   { key: 'guru', label: 'Guru', en: 'Teachers' },
-  { key: 'tenaga', label: 'Tenaga Kependidikan', en: 'Education Staff' },
+  { key: 'tenaga', label: 'Staf', en: 'Staff' },
 ];
 
 function Avatar({ person, photoLabel, className = '' }: { person: SchoolTeacher; photoLabel: string; className?: string }) {

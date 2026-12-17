@@ -22,7 +22,7 @@ export default function AdminNavbar() {
     { href: '/admin/galeri/video', label: t('Galeri Video', 'Video Gallery') },
   ];
   const achievementLink = { href: '/admin/prestasi', label: t('Prestasi', 'Achievements') };
-  const staffLink = { href: '/admin/guru-staff', label: t('Tenaga Kerja', 'School Staff') };
+  const staffLink = { href: '/admin/guru-staff', label: t('Guru dan Staf', 'Teachers & Staff') };
   const extracurricularLink = { href: '/admin/ekstrakulikuler', label: t('Ekstrakulikuler', 'Extracurriculars') };
   const facilitiesLink = { href: '/admin/sarana-prasarana', label: t('Sarana & Prasarana', 'Facilities') };
   const incomingMailLink = { href: '/admin/surat-masuk', label: t('Surat Masuk', 'Incoming Mail') };
