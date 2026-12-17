@@ -5,12 +5,25 @@ import { CheckCircle2, X } from 'lucide-react';
 import FormModal from '@/app/components/FormModal';
 import SpmbRegistrationForm from '@/app/components/SpmbRegistrationForm';
 import { useLang } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+
+type SpmbSettings = { is_open: boolean; period_label: string };
 
 export default function SpmbOnlinePage() {
   const { t } = useLang();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const closeForm = useCallback(() => setIsFormOpen(false), []);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [settings, setSettings] = useState<SpmbSettings | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase.from('spmb_settings').select('is_open, period_label').eq('id', 1).maybeSingle().then(({ data }) => {
+      if (active) setSettings(data ?? { is_open: false, period_label: 'Juni – Juli' });
+    });
+    return () => { active = false; };
+  }, []);
+  const isOpen = settings?.is_open === true;
   const handleSuccess = useCallback(() => {
     setIsFormOpen(false);
     setShowSuccess(true);
@@ -36,8 +49,8 @@ export default function SpmbOnlinePage() {
           <div className="relative grid items-center gap-10 md:grid-cols-[1.4fr_1fr]">
             <div>
               <span className="inline-flex items-center gap-2 border border-white/70 bg-white/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-800 backdrop-blur dark:border-white/15 dark:bg-white/10 dark:text-white">
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
-                {t('Pendaftaran Dibuka', 'Registration Open')}
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${settings === null ? 'bg-slate-300' : isOpen ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                {settings === null ? t('Memeriksa status…', 'Checking status…') : isOpen ? t('Pendaftaran Dibuka', 'Registration Open') : t('Pendaftaran Ditutup', 'Registration Closed')}
               </span>
               <h1 className="mt-5 text-3xl font-black leading-[1.08] tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">
                 {t('Daftar Sekarang,', 'Enroll Now,')}
@@ -52,13 +65,23 @@ export default function SpmbOnlinePage() {
                 )}
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-4">
+                {settings !== null && !isOpen ? (
+                  <p role="status" className="max-w-xl border border-white/70 bg-white/60 px-4 py-3 text-sm leading-6 text-slate-700 backdrop-blur dark:border-white/15 dark:bg-white/10 dark:text-slate-200">
+                    {t(
+                      `Pendaftaran murid baru belum dibuka. Formulir SPMB dapat diisi pada bulan ${settings.period_label}.`,
+                      `New student registration is not open yet. The SPMB form will be available in ${settings.period_label}.`,
+                    )}
+                  </p>
+                ) : (
                 <button
                   type="button"
+                  disabled={settings === null}
                   onClick={() => setIsFormOpen(true)}
-                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-950 px-6 py-3 text-center text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-slate-700 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200 sm:px-8 sm:text-sm"
+                  className="inline-flex min-h-12 items-center justify-center rounded-xl bg-slate-950 px-6 py-3 text-center text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200 sm:px-8 sm:text-sm"
                 >
                   {t('Isi Formulir SPMB', 'Start Admission Form')}
                 </button>
+                )}
               </div>
             </div>
 
@@ -79,7 +102,7 @@ export default function SpmbOnlinePage() {
 
       </main>
       <FormModal
-        open={isFormOpen}
+        open={isFormOpen && isOpen}
         title={t('Formulir Pendaftaran SPMB', 'SPMB Registration Form')}
         onClose={closeForm}
       >

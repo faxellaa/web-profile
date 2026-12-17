@@ -1,0 +1,87 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useLang } from '@/lib/i18n';
+import { supabase } from '@/lib/supabase';
+
+export default function SpmbStatusCard() {
+  const { t } = useLang();
+  const [isOpen, setIsOpen] = useState(false);
+  const [period, setPeriod] = useState('Juni – Juli');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    supabase.from('spmb_settings').select('is_open, period_label').eq('id', 1).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setMessage(t('Status pendaftaran gagal dimuat.', 'Registration status could not be loaded.'));
+      if (data) {
+        setIsOpen(data.is_open);
+        setPeriod(data.period_label);
+      }
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [t]);
+
+  const save = async (nextOpen: boolean) => {
+    const label = period.trim() || 'Juni – Juli';
+    setSaving(true);
+    setMessage('');
+    const { error } = await supabase
+      .from('spmb_settings')
+      .update({ is_open: nextOpen, period_label: label, updated_at: new Date().toISOString() })
+      .eq('id', 1);
+    setSaving(false);
+    if (error) {
+      setMessage(t('Status pendaftaran gagal disimpan.', 'Registration status could not be saved.'));
+      return;
+    }
+    setIsOpen(nextOpen);
+    setPeriod(label);
+    setMessage(nextOpen ? t('Pendaftaran SPMB dibuka.', 'SPMB registration is now open.') : t('Pendaftaran SPMB ditutup.', 'SPMB registration is now closed.'));
+  };
+
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white/85 p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04] sm:flex-row sm:items-end sm:justify-between">
+      <div className="grid gap-1">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{t('Status pendaftaran', 'Registration status')}</p>
+        <p className="flex items-center gap-2 text-lg font-black text-blue-950 dark:text-white">
+          <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${loading ? 'bg-slate-300' : isOpen ? 'bg-emerald-500' : 'bg-red-500'}`} />
+          {loading ? t('Memuat…', 'Loading…') : isOpen ? t('Dibuka', 'Open') : t('Ditutup', 'Closed')}
+        </p>
+        {message && <p role="status" className="text-xs text-slate-500 dark:text-slate-400">{message}</p>}
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+          {t('Periode pendaftaran', 'Registration period')}
+          <input
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+            maxLength={60}
+            placeholder="Juni – Juli"
+            className="min-h-10 w-44 rounded-lg border border-slate-300/80 bg-white px-3 text-base font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/15 dark:bg-slate-950 dark:text-white sm:text-sm"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={loading || saving}
+          onClick={() => void save(!isOpen)}
+          className={`min-h-10 rounded-lg px-4 text-sm font-bold text-white transition-colors disabled:opacity-60 ${isOpen ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+        >
+          {saving ? t('Menyimpan…', 'Saving…') : isOpen ? t('Tutup Pendaftaran', 'Close Registration') : t('Buka Pendaftaran', 'Open Registration')}
+        </button>
+        <button
+          type="button"
+          disabled={loading || saving}
+          onClick={() => void save(isOpen)}
+          className="min-h-10 rounded-lg border border-slate-300/80 px-4 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
+        >
+          {t('Simpan periode', 'Save period')}
+        </button>
+      </div>
+    </section>
+  );
+}

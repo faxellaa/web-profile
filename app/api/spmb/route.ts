@@ -201,6 +201,19 @@ export async function POST(request: Request) {
     );
   }
 
+  const { data: settings, error: settingsError } = await supabase
+    .from('spmb_settings')
+    .select('is_open, period_label')
+    .eq('id', 1)
+    .maybeSingle();
+  if (settingsError) {
+    return Response.json({ error: 'Status pendaftaran tidak dapat diperiksa. Silakan coba lagi.' }, { status: 503 });
+  }
+  if (!settings?.is_open) {
+    const period = settings?.period_label ? ` Pendaftaran dibuka pada ${settings.period_label}.` : '';
+    return Response.json({ error: `Pendaftaran SPMB sedang ditutup.${period}` }, { status: 403 });
+  }
+
   if (payload.action === 'prepare') {
     const applicationId = crypto.randomUUID();
     const fileNames: Record<DocumentKey, string> = {
